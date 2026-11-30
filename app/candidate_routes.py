@@ -35,6 +35,11 @@ from PIL import Image
 import pytesseract
 from pdf2image import convert_from_bytes
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
 candidate_bp = Blueprint("candidate", __name__)
 
 
@@ -8368,11 +8373,21 @@ def export_records():
 # OLLAMA SETTINGS
 # ============================================================
 
-OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
+# OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
 
 # Use the model that is actually installed in Ollama.
-OLLAMA_MODEL = "gemma4:e2b"
+# 
 
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+OPENROUTER_API_KEY = os.getenv(
+    "OPENROUTER_API_KEY", ""
+).strip()
+
+OPENROUTER_MODEL = "google/gemma-4-31b-it"
+
+MAX_CV_BYTES = 10 * 1024 * 1024
+MIN_TEXT_CHARS = 40
 MAX_CV_BYTES = 10 * 1024 * 1024
 
 # If PDF text is shorter than this, OCR will be attempted.
@@ -8755,18 +8770,230 @@ def _normalize_extracted_data(data):
 
 
 # ============================================================
-# EXTRACT CANDIDATE FROM CV
+# EXTRACT CANDIDATE FROM  (ollama model)
+# ============================================================
+
+# @candidate_bp.route("/candidates/extract", methods=["POST"])
+# @login_required
+# def extract_candidate_from_cv():
+#     """Extract candidate details from an uploaded PDF using Ollama."""
+
+#     file = request.files.get("cv_file")
+
+#     if not file or not file.filename:
+#         return jsonify(ok=False, error="No file uploaded."), 400
+
+#     if not file.filename.lower().endswith(".pdf"):
+#         return jsonify(
+#             ok=False,
+#             error="Only PDF files are supported for auto-extract.",
+#         ), 400
+
+#     try:
+#         pdf_bytes = file.read()
+#     except Exception:
+#         current_app.logger.exception("Failed to read uploaded CV")
+#         return jsonify(ok=False, error="Could not read uploaded PDF."), 400
+
+#     if not pdf_bytes:
+#         return jsonify(ok=False, error="Uploaded PDF is empty."), 400
+
+#     if len(pdf_bytes) > MAX_CV_BYTES:
+#         return jsonify(ok=False, error="File exceeds 10 MB."), 400
+
+#     try:
+#         text, source = _extract_text_from_pdf(pdf_bytes)
+#     except Exception:
+#         current_app.logger.exception("CV text extraction failed")
+#         return jsonify(ok=False, error="Could not read this PDF."), 422
+
+#     if not text or len(text.strip()) < 20:
+#         return jsonify(
+#             ok=False,
+#             error=(
+#                 "Could not read enough text from this PDF. "
+#                 "The PDF may be scanned, encrypted, or too low quality. "
+#                 "Please fill the form manually."
+#             ),
+#         ), 422
+
+#     trimmed = text[:12000]
+
+#     current_app.logger.info(
+#         "CV extraction started: model=%s source=%s text_length=%s",
+#         OLLAMA_MODEL,
+#         source,
+#         len(text),
+#     )
+
+#     payload = {
+#         "model": OLLAMA_MODEL,
+#         "stream": False,
+#         "format": "json",
+#         "options": {"temperature": 0.0},
+#         "messages": [
+#             {
+#                 "role": "system",
+#                 "content": (
+#                     "You are a CV data extraction system. "
+#                     "Return only valid JSON. "
+#                     "Never return markdown or explanations."
+#                 ),
+#             },
+#             {
+#                 "role": "user",
+#                 "content": EXTRACT_PROMPT.format(cv_text=trimmed),
+#             },
+#         ],
+#     }
+
+#     try:
+#         response = requests.post(
+#             OLLAMA_URL,
+#             json=payload,
+#             timeout=120,
+#         )
+
+#         response.raise_for_status()
+
+#         try:
+#             ollama_data = response.json()
+#         except ValueError as exc:
+#             current_app.logger.error(
+#                 "Ollama returned non-JSON HTTP response: %s",
+#                 response.text[:1000],
+#             )
+#             raise ValueError(
+#                 "Ollama HTTP response is not valid JSON."
+#             ) from exc
+
+#         message = ollama_data.get("message")
+
+#         if not isinstance(message, dict):
+#             current_app.logger.error(
+#                 "Unexpected Ollama response: %s",
+#                 ollama_data,
+#             )
+#             raise ValueError("Ollama response is missing the message object.")
+
+#         content = message.get("content")
+
+#         if not isinstance(content, str) or not content.strip():
+#             raise ValueError("Ollama returned empty content.")
+
+#         current_app.logger.info(
+#             "Ollama response received: content_length=%s",
+#             len(content),
+#         )
+
+#         data = _clean_llm_json(content)
+#         cleaned = _normalize_extracted_data(data)
+
+#     except requests.HTTPError as exc:
+#         http_response = exc.response
+#         status_code = (
+#             http_response.status_code if http_response is not None else 502
+#         )
+#         response_text = (
+#             http_response.text[:1000]
+#             if http_response is not None
+#             else str(exc)
+#         )
+
+#         current_app.logger.error(
+#             "Ollama HTTP error: status=%s url=%s response=%s",
+#             status_code,
+#             OLLAMA_URL,
+#             response_text,
+#         )
+
+#         return jsonify(
+#             ok=False,
+#             error=(
+#                 f"Ollama returned HTTP {status_code}. "
+#                 "Check OLLAMA_URL, the API endpoint, and the Ollama logs. "
+#                 f"Details: {response_text[:300]}"
+#             ),
+#         ), 502
+
+#     except requests.RequestException as exc:
+#         current_app.logger.exception(
+#             "Ollama connection/request failed: %s",
+#             exc,
+#         )
+
+#         return jsonify(
+#             ok=False,
+#             error=(
+#                 "Could not connect to Ollama. "
+#                 "Check that Ollama is running at "
+#                 "http://127.0.0.1:11434."
+#             ),
+#         ), 502
+
+#     except ValueError as exc:
+#         current_app.logger.exception("Failed to parse Ollama CV response")
+
+#         return jsonify(
+#             ok=False,
+#             error=f"AI returned invalid data. Please try again. Details: {exc}",
+#         ), 502
+
+#     except Exception:
+#         current_app.logger.exception("Unexpected CV extraction error")
+
+#         return jsonify(
+#             ok=False,
+#             error=(
+#                 "Unexpected error while extracting the CV. "
+#                 "Please check the Flask terminal log."
+#             ),
+#         ), 500
+
+#     current_app.logger.info(
+#         "CV extraction successful: source=%s confidence=%s",
+#         source,
+#         cleaned.get("confidence"),
+#     )
+
+#     return jsonify(
+#         ok=True,
+#         fields={
+#             "name": cleaned.get("name"),
+#             "phone": cleaned.get("phone"),
+#             "email": cleaned.get("email"),
+#             "address": cleaned.get("address"),
+#             "nrc": cleaned.get("nrc"),
+#             "position": cleaned.get("position"),
+#             "channel": "CV Upload",
+#             "confidence": cleaned.get("confidence"),
+#             "source": source,
+#         },
+#         preview=trimmed[:300],
+#     ), 200
+
+
+
+# ============================================================
+# EXTRACT CANDIDATE FROM CV - OPENROUTER API
 # ============================================================
 
 @candidate_bp.route("/candidates/extract", methods=["POST"])
 @login_required
 def extract_candidate_from_cv():
-    """Extract candidate details from an uploaded PDF using Ollama."""
+    """Extract candidate details from an uploaded PDF using OpenRouter."""
+
+    # --------------------------------------------------------
+    # STEP 1: GET UPLOADED FILE
+    # --------------------------------------------------------
 
     file = request.files.get("cv_file")
 
     if not file or not file.filename:
-        return jsonify(ok=False, error="No file uploaded."), 400
+        return jsonify(
+            ok=False,
+            error="No file uploaded."
+        ), 400
 
     if not file.filename.lower().endswith(".pdf"):
         return jsonify(
@@ -8774,23 +9001,51 @@ def extract_candidate_from_cv():
             error="Only PDF files are supported for auto-extract.",
         ), 400
 
+    # --------------------------------------------------------
+    # STEP 2: READ PDF
+    # --------------------------------------------------------
+
     try:
         pdf_bytes = file.read()
+
     except Exception:
-        current_app.logger.exception("Failed to read uploaded CV")
-        return jsonify(ok=False, error="Could not read uploaded PDF."), 400
+        current_app.logger.exception(
+            "Failed to read uploaded CV"
+        )
+
+        return jsonify(
+            ok=False,
+            error="Could not read uploaded PDF."
+        ), 400
 
     if not pdf_bytes:
-        return jsonify(ok=False, error="Uploaded PDF is empty."), 400
+        return jsonify(
+            ok=False,
+            error="Uploaded PDF is empty."
+        ), 400
 
     if len(pdf_bytes) > MAX_CV_BYTES:
-        return jsonify(ok=False, error="File exceeds 10 MB."), 400
+        return jsonify(
+            ok=False,
+            error="File exceeds 10 MB."
+        ), 400
+
+    # --------------------------------------------------------
+    # STEP 3: EXTRACT PDF TEXT / OCR
+    # --------------------------------------------------------
 
     try:
         text, source = _extract_text_from_pdf(pdf_bytes)
+
     except Exception:
-        current_app.logger.exception("CV text extraction failed")
-        return jsonify(ok=False, error="Could not read this PDF."), 422
+        current_app.logger.exception(
+            "CV text extraction failed"
+        )
+
+        return jsonify(
+            ok=False,
+            error="Could not read this PDF."
+        ), 422
 
     if not text or len(text.strip()) < 20:
         return jsonify(
@@ -8804,18 +9059,42 @@ def extract_candidate_from_cv():
 
     trimmed = text[:12000]
 
+    # --------------------------------------------------------
+    # STEP 4: CHECK OPENROUTER API KEY
+    # --------------------------------------------------------
+
+    if not OPENROUTER_API_KEY:
+        current_app.logger.error(
+            "OPENROUTER_API_KEY is not configured"
+        )
+
+        return jsonify(
+            ok=False,
+            error="OpenRouter API key is not configured on the server."
+        ), 500
+
+    # --------------------------------------------------------
+    # STEP 5: LOG EXTRACTION STARTED
+    # --------------------------------------------------------
+
     current_app.logger.info(
         "CV extraction started: model=%s source=%s text_length=%s",
-        OLLAMA_MODEL,
+        OPENROUTER_MODEL,
         source,
         len(text),
     )
 
+    # --------------------------------------------------------
+    # STEP 6: OPENROUTER PAYLOAD
+    # --------------------------------------------------------
+
     payload = {
-        "model": OLLAMA_MODEL,
+        "model": OPENROUTER_MODEL,
         "stream": False,
-        "format": "json",
-        "options": {"temperature": 0.0},
+        "temperature": 0,
+        "response_format": {
+            "type": "json_object"
+        },
         "messages": [
             {
                 "role": "system",
@@ -8827,58 +9106,153 @@ def extract_candidate_from_cv():
             },
             {
                 "role": "user",
-                "content": EXTRACT_PROMPT.format(cv_text=trimmed),
+                "content": EXTRACT_PROMPT.format(
+                    cv_text=trimmed
+                ),
             },
         ],
     }
 
+    # --------------------------------------------------------
+    # STEP 7: OPENROUTER HEADERS
+    # --------------------------------------------------------
+
+    headers = {
+        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://pro1rms.sysdevpghc.net",
+        "X-OpenRouter-Title": (
+            "Recruitment Candidate Tracking System"
+        ),
+    }
+    # --------------------------------------------------------
+    # DEBUG OPENROUTER AUTHENTICATION
+    # --------------------------------------------------------
+
+    current_app.logger.info(
+        "OPENROUTER DEBUG: key_exists=%s key_length=%s",
+        bool(OPENROUTER_API_KEY),
+        len(OPENROUTER_API_KEY),
+    )
+
+    current_app.logger.info(
+        "OPENROUTER DEBUG: authorization_exists=%s",
+        bool(headers.get("Authorization")),
+    )
+
+    # Prepare request without sending it
+    prepared = requests.Request(
+        method="POST",
+        url=OPENROUTER_URL,
+        headers=headers,
+        json=payload,
+    ).prepare()
+
+    current_app.logger.info(
+        "OPENROUTER DEBUG: prepared_authorization_exists=%s",
+        bool(prepared.headers.get("Authorization")),
+    )
+
+    current_app.logger.info(
+        "OPENROUTER DEBUG: prepared_authorization_length=%s",
+        len(prepared.headers.get("Authorization", "")),
+    )
+    # --------------------------------------------------------
+    # STEP 8: SEND API REQUEST
+    # --------------------------------------------------------
+
     try:
+
         response = requests.post(
-            OLLAMA_URL,
+            OPENROUTER_URL,
+            headers=headers,
             json=payload,
             timeout=120,
         )
 
         response.raise_for_status()
 
+        # ----------------------------------------------------
+        # STEP 9: PARSE HTTP RESPONSE
+        # ----------------------------------------------------
+
         try:
-            ollama_data = response.json()
+            openrouter_data = response.json()
+
         except ValueError as exc:
+
             current_app.logger.error(
-                "Ollama returned non-JSON HTTP response: %s",
+                "OpenRouter returned non-JSON HTTP response: %s",
                 response.text[:1000],
             )
+
             raise ValueError(
-                "Ollama HTTP response is not valid JSON."
+                "OpenRouter HTTP response is not valid JSON."
             ) from exc
 
-        message = ollama_data.get("message")
+        # ----------------------------------------------------
+        # STEP 10: GET AI RESPONSE
+        # ----------------------------------------------------
+
+        choices = openrouter_data.get("choices")
+
+        if not isinstance(choices, list) or not choices:
+
+            current_app.logger.error(
+                "Unexpected OpenRouter response: %s",
+                openrouter_data,
+            )
+
+            raise ValueError(
+                "OpenRouter response is missing choices."
+            )
+
+        message = choices[0].get("message")
 
         if not isinstance(message, dict):
-            current_app.logger.error(
-                "Unexpected Ollama response: %s",
-                ollama_data,
+            raise ValueError(
+                "OpenRouter response is missing the message object."
             )
-            raise ValueError("Ollama response is missing the message object.")
 
         content = message.get("content")
 
         if not isinstance(content, str) or not content.strip():
-            raise ValueError("Ollama returned empty content.")
+            raise ValueError(
+                "OpenRouter returned empty content."
+            )
 
         current_app.logger.info(
-            "Ollama response received: content_length=%s",
+            "OpenRouter response received: content_length=%s model=%s",
             len(content),
+            openrouter_data.get("model"),
         )
+
+        # ----------------------------------------------------
+        # STEP 11: CLEAN AI JSON
+        # ----------------------------------------------------
 
         data = _clean_llm_json(content)
+
+        # ----------------------------------------------------
+        # STEP 12: NORMALIZE EXTRACTED DATA
+        # ----------------------------------------------------
+
         cleaned = _normalize_extracted_data(data)
 
+    # --------------------------------------------------------
+    # ERROR HANDLING
+    # --------------------------------------------------------
+
     except requests.HTTPError as exc:
+
         http_response = exc.response
+
         status_code = (
-            http_response.status_code if http_response is not None else 502
+            http_response.status_code
+            if http_response is not None
+            else 502
         )
+
         response_text = (
             http_response.text[:1000]
             if http_response is not None
@@ -8886,46 +9260,57 @@ def extract_candidate_from_cv():
         )
 
         current_app.logger.error(
-            "Ollama HTTP error: status=%s url=%s response=%s",
+            "OpenRouter HTTP error: status=%s url=%s response=%s",
             status_code,
-            OLLAMA_URL,
+            OPENROUTER_URL,
             response_text,
         )
 
         return jsonify(
             ok=False,
             error=(
-                f"Ollama returned HTTP {status_code}. "
-                "Check OLLAMA_URL, the API endpoint, and the Ollama logs. "
+                f"OpenRouter returned HTTP {status_code}. "
+                "Check your API key, model ID, API credits, "
+                "and API endpoint. "
                 f"Details: {response_text[:300]}"
             ),
         ), 502
 
     except requests.RequestException as exc:
+
         current_app.logger.exception(
-            "Ollama connection/request failed: %s",
+            "OpenRouter connection/request failed: %s",
             exc,
         )
 
         return jsonify(
             ok=False,
             error=(
-                "Could not connect to Ollama. "
-                "Check that Ollama is running at "
-                "http://127.0.0.1:11434."
+                "Could not connect to OpenRouter. "
+                "Please check your internet connection "
+                "and API endpoint."
             ),
         ), 502
 
     except ValueError as exc:
-        current_app.logger.exception("Failed to parse Ollama CV response")
+
+        current_app.logger.exception(
+            "Failed to parse OpenRouter CV response"
+        )
 
         return jsonify(
             ok=False,
-            error=f"AI returned invalid data. Please try again. Details: {exc}",
+            error=(
+                "AI returned invalid data. "
+                f"Please try again. Details: {exc}"
+            ),
         ), 502
 
     except Exception:
-        current_app.logger.exception("Unexpected CV extraction error")
+
+        current_app.logger.exception(
+            "Unexpected CV extraction error"
+        )
 
         return jsonify(
             ok=False,
@@ -8935,11 +9320,19 @@ def extract_candidate_from_cv():
             ),
         ), 500
 
+    # --------------------------------------------------------
+    # STEP 13: SUCCESS LOG
+    # --------------------------------------------------------
+
     current_app.logger.info(
         "CV extraction successful: source=%s confidence=%s",
         source,
         cleaned.get("confidence"),
     )
+
+    # --------------------------------------------------------
+    # STEP 14: RETURN JSON RESPONSE
+    # --------------------------------------------------------
 
     return jsonify(
         ok=True,
