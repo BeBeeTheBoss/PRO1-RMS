@@ -717,9 +717,17 @@
                     <button type="button" class="btn light" onclick="switchExamTab('assign')">
                         <i class="fa-solid fa-arrow-left"></i> Back to Assignment
                     </button>
-                    <button type="button" class="btn primary" onclick="window.print()">
-                        <i class="fa-solid fa-print"></i> Print QR Code
-                    </button>
+                    
+                    <a
+                        href="{{ qr_url }}"
+                        download="exam_qr_{{ assignment.id }}.png"
+                        class="btn btn-primary"
+                        {% if not qr_url %}aria-disabled="true" onclick="return false;"{% endif %}
+                    >
+                        <i class="fas fa-download"></i>
+                        Download QR Code
+                    </a>
+
                 </div>
             </section>
 
