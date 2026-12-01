@@ -1064,6 +1064,101 @@ block extra_css %}
     }
 }
 
+/* =========================================
+   DEPARTMENT & PERMISSION SCROLL
+========================================= */
+
+/* Department Column - Independent Scroll */
+.department-head-page .dh-view-departments {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+
+    width: 100%;
+    max-width: 220px;
+    max-height: 180px;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    padding: 3px 6px 3px 0;
+
+    scrollbar-width: thin;
+    scrollbar-color: #a5b4fc #f1f5f9;
+
+    overscroll-behavior: contain;
+}
+
+/* Department Tags */
+.department-head-page .dh-view-departments .dh-department-tag {
+    width: 100%;
+    min-width: 0;
+    flex-shrink: 0;
+}
+
+/* Permissions Column - Independent Scroll */
+.department-head-page .dh-permission-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    width: 100%;
+    min-width: 220px;
+    max-height: 220px;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    padding: 3px 6px 3px 0;
+
+    scrollbar-width: thin;
+    scrollbar-color: #a5b4fc #f1f5f9;
+
+    overscroll-behavior: contain;
+}
+
+/* Permission Groups */
+.department-head-page .dh-permission-group {
+    flex-shrink: 0;
+    width: 100%;
+    min-width: 0;
+}
+
+/* Custom Scrollbar - Chrome / Edge */
+.department-head-page .dh-view-departments::-webkit-scrollbar,
+.department-head-page .dh-permission-list::-webkit-scrollbar {
+    width: 5px;
+}
+
+.department-head-page .dh-view-departments::-webkit-scrollbar-track,
+.department-head-page .dh-permission-list::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 10px;
+}
+
+.department-head-page .dh-view-departments::-webkit-scrollbar-thumb,
+.department-head-page .dh-permission-list::-webkit-scrollbar-thumb {
+    background: #a5b4fc;
+    border-radius: 10px;
+}
+
+.department-head-page .dh-view-departments::-webkit-scrollbar-thumb:hover,
+.department-head-page .dh-permission-list::-webkit-scrollbar-thumb:hover {
+    background: #5145cd;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .department-head-page .dh-view-departments {
+        max-width: 200px;
+        max-height: 160px;
+    }
+
+    .department-head-page .dh-permission-list {
+        max-height: 180px;
+    }
+}
 </style>
 {% endblock %} {% block content %}
 <div class="department-head-page">

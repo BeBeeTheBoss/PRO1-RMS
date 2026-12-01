@@ -1411,20 +1411,20 @@ def manage_department_heads():
                         if cur.rowcount:
                             conn.commit()
                             flash(
-                                "Department Head account status updated.",
+                                "User account status updated.",
                                 "success"
                             )
                         else:
                             conn.rollback()
                             flash(
-                                "Department Head account not found.",
+                                "User account not found.",
                                 "error"
                             )
 
                 except Exception:
                     conn.rollback()
                     current_app.logger.exception(
-                        "Failed to update Department Head status"
+                        "Failed to update User Account status"
                     )
                     flash(
                         "Unable to update account status.",
@@ -1615,7 +1615,7 @@ def edit_department_head(user_id):
                     if not cur.fetchone():
                         conn.rollback()
                         flash(
-                            "The Department Head account could not be found.",
+                            "The user account could not be found.",
                             "error"
                         )
                         return redirect(
@@ -1717,7 +1717,7 @@ def edit_department_head(user_id):
                     if cur.rowcount == 0:
                         conn.rollback()
                         flash(
-                            "Department Head account ကို ရှာမတွေ့ပါ။",
+                            "User account ကို ရှာမတွေ့ပါ။",
                             "error"
                         )
                         return redirect(
@@ -1822,7 +1822,7 @@ def edit_department_head(user_id):
                 conn.commit()
 
                 flash(
-                    "Department Head information has been updated.",
+                    "User information has been updated.",
                     "success"
                 )
 
@@ -1837,10 +1837,10 @@ def edit_department_head(user_id):
                     flash("Employee Code ထပ်နေပါတယ်။", "error")
                 else:
                     current_app.logger.exception(
-                        "Edit Department Head Error"
+                        "Edit User Account Error"
                     )
                     flash(
-                        "Department Head ပြင်ဆင်ရာတွင် error ဖြစ်နေပါတယ်။",
+                        "User account ပြင်ဆင်ရာတွင် error ဖြစ်နေပါတယ်။",
                         "error"
                     )
 
@@ -1876,7 +1876,7 @@ def edit_department_head(user_id):
 
             if not department_head:
                 flash(
-                    "Department Head account ကို ရှာမတွေ့ပါ။",
+                    "User account ကို ရှာမတွေ့ပါ။",
                     "error"
                 )
                 return redirect(
@@ -2187,7 +2187,7 @@ def add_department_head():
                     conn.commit()
 
                     flash(
-                        "Department Head အသစ်ထည့်ပြီး Permission များ "
+                        "User account အသစ်ထည့်ပြီး Permission များ "
                         "သိမ်းဆည်းပြီးပါပြီ။",
                         "success"
                     )
@@ -2205,7 +2205,7 @@ def add_department_head():
                     )
 
                     flash(
-                        "Department Head ထည့်ရာတွင် Error ဖြစ်နေပါတယ်။",
+                        "User account ထည့်ရာတွင် Error ဖြစ်နေပါတယ်။",
                         "error"
                     )
 
