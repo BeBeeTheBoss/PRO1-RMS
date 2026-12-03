@@ -592,6 +592,145 @@ responsible user. {% endblock %} {% block extra_css %}
       padding: 14px 16px 16px 20px;
     }
   }
+
+/* STATUS HISTORY ATTACHMENT */
+
+.history-page .history-attachment {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-top: 12px;
+    padding: 14px;
+    background: #f8faff;
+    border: 1px solid #e0e7ff;
+    border-radius: 12px;
+    min-width: 0;
+}
+
+.history-page .history-attachment-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: grid;
+    place-items: center;
+    background: #eef2ff;
+    color: #4f46e5;
+    border-radius: 10px;
+    font-size: 17px;
+}
+
+.history-page .history-attachment-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.history-page .history-attachment-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #64748b;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.history-page .history-attachment-name {
+    font-size: 13px;
+    font-weight: 750;
+    color: #1e293b;
+    overflow-wrap: anywhere;
+}
+
+.history-page .history-attachment-meta {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #788399;
+    overflow-wrap: anywhere;
+}
+
+.history-page .history-attachment-download {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 12px;
+    flex: 0 0 auto;
+    border-radius: 9px;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: 12px;
+    font-weight: 750;
+    text-decoration: none;
+    transition: 0.2s ease;
+}
+
+.history-page .history-attachment-download:hover {
+    background: #4f46e5;
+    color: #ffffff;
+}
+
+@media (max-width: 500px) {
+    .history-page .history-attachment {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .history-page .history-attachment-info {
+        flex: 1 1 calc(100% - 60px);
+    }
+
+    .history-page .history-attachment-download {
+        margin-left: 55px;
+    }
+}
+
+.history-page .history-attachment-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.history-page .history-attachment-preview,
+.history-page .history-attachment-download {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 750;
+    text-decoration: none;
+    transition: 0.2s ease;
+}
+
+.history-page .history-attachment-preview {
+    background: #eef2ff;
+    color: #4338ca;
+}
+
+.history-page .history-attachment-preview:hover {
+    background: #4f46e5;
+    color: #ffffff;
+}
+
+.history-page .history-attachment-download {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.history-page .history-attachment-download:hover {
+    background: #334155;
+    color: #ffffff;
+}
+
+@media (max-width: 500px) {
+    .history-page .history-attachment-actions {
+        margin-left: 55px;
+        flex-wrap: wrap;
+    }
+}
+
 </style>
 
 {% endblock %} {% block content %}
@@ -749,6 +888,82 @@ responsible user. {% endblock %} {% block extra_css %}
           <div class="remarks">{{ event.remarks }}</div>
 
           {% endif %}
+
+          {% if event.attachment_file_name %}
+
+          <div class="history-attachment">
+
+              <div class="history-attachment-icon">
+                  <i class="fa-solid fa-paperclip"></i>
+              </div>
+
+              <div class="history-attachment-info">
+
+                  <div class="history-attachment-title">
+                      Attachment
+                  </div>
+
+                  <div class="history-attachment-name">
+                      {{ event.attachment_file_name }}
+                  </div>
+
+                  <div class="history-attachment-meta">
+
+                      {{ (event.attachment_content_type or 'Unknown file type') }}
+
+                      {% if event.attachment_file_size %}
+
+                          ·
+
+                          {% if event.attachment_file_size >= 1048576 %}
+
+                              {{ (event.attachment_file_size / 1048576)|round(2) }} MB
+
+                          {% else %}
+
+                              {{ (event.attachment_file_size / 1024)|round(1) }} KB
+
+                          {% endif %}
+
+                      {% endif %}
+
+                  </div>
+
+              </div>
+
+              <div class="history-attachment-actions">
+
+                  <a
+                      class="history-attachment-preview"
+                      href="{{ url_for(
+                          'candidate.download_candidate_history_attachment',
+                          history_id=event.id,
+                          preview=1
+                      ) }}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                  >
+                      <i class="fa-solid fa-eye"></i>
+                      View
+                  </a>
+
+                  <a
+                      class="history-attachment-download"
+                      href="{{ url_for(
+                          'candidate.download_candidate_history_attachment',
+                          history_id=event.id
+                      ) }}"
+                  >
+                      <i class="fa-solid fa-download"></i>
+                      Download
+                  </a>
+
+              </div>
+
+          </div>
+
+          {% endif %}
+
         </div>
 
         {% endfor %}
