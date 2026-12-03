@@ -638,7 +638,7 @@ endblock %} {% block extra_css %}
             %}
           </div>
 
-          <div class="hero-meta">{{ candidate.email }}</div>
+          <div class="hero-meta">{{ candidate.email or 'Not provided' }}</div>
         </div>
       </div>
 
@@ -673,7 +673,7 @@ endblock %} {% block extra_css %}
 
               <div>
                 <div class="label">Email Address</div>
-                <div class="value">{{ candidate.email }}</div>
+                <div class="value">{{ candidate.email or 'Not provided' }}</div>
               </div>
 
               <div>
@@ -827,40 +827,48 @@ endblock %} {% block extra_css %}
 
             {% endif %}
 
-            <!-- =================================================
-                             OTHER ATTACHMENT
-                             ================================================= -->
+            <!-- OTHER ATTACHMENTS -->
+            <div class="document" style="display:block;">
+                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+                    <div class="file-icon">DOC</div>
+                    <div class="document-info">
+                        <div class="document-name">Other Attachments</div>
+                        <div class="document-note">Optional supporting documents</div>
+                    </div>
+                </div>
 
-            <div class="document">
-              <div class="file-icon">DOC</div>
+                {% if candidate.attachment_paths %}
+                    <div style="display:flex;flex-direction:column;gap:10px;">
+                        {% for attachment in candidate.attachment_paths %}
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+                                <div class="document-info">
+                                    <div class="document-name">
+                                        Attachment {{ loop.index }}
+                                    </div>
+                                    <div class="document-note">
+                                        Supporting document
+                                    </div>
+                                </div>
 
-              <div class="document-info">
-                <div class="document-name">Other Attachment</div>
-
-                <div class="document-note">Optional supporting document</div>
-              </div>
-
-              {% if candidate.other_attachment_path %}
-
-              <a
-                class="btn"
-                href="{{ url_for(
-                                    'candidate.candidate_file',
-                                    candidate_id=candidate.id,
-                                    file_type='attachment'
-                                ) }}"
-                target="_blank"
-                rel="noopener"
-              >
-                Open File ↗
-              </a>
-
-              {% else %}
-
-              <span class="muted"> Not uploaded </span>
-
-              {% endif %}
+                                <a class="btn"
+                                  href="{{ url_for(
+                                      'candidate.candidate_file',
+                                      candidate_id=candidate.id,
+                                      file_type='attachment',
+                                      attachment_index=loop.index0
+                                  ) }}"
+                                  target="_blank"
+                                  rel="noopener">
+                                    Open File ↗
+                                </a>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <span class="muted">Not uploaded</span>
+                {% endif %}
             </div>
+          
           </div>
         </section>
       </div>
@@ -1051,51 +1059,101 @@ endblock %} {% block extra_css %}
 
                     <form class="inline-form js-stage-decision" method="POST"
                         action="{{ url_for('candidate.cancel_candidate', candidate_id=candidate.id) }}"
-                        data-decision="cancel" data-candidate-name="{{ candidate.name }}">
+                        data-decision="cancel" data-candidate-name="{{ candidate.name }}"
+                        data-email="{{ candidate.email or '' }}">
                         <input type="hidden" name="tab" value="{{ stage_tab }}">
                         <button type="submit" class="btn btn-light">Cancel</button>
                     </form>
                 {% endif %}
 
+                                
                 {# First Interview Tab #}
                 {% if stage_tab == 'first_interview' and candidate.status == 'first_interview' %}
+
                     {% if is_locked %}
-                        <button type="button" class="btn btn-primary btn-disabled" title="{{ lock_reason }}" disabled>
+
+                        <button type="button" class="btn btn-primary btn-disabled"
+                                title="{{ lock_reason }}" disabled>
                             Accept (Schedule 2nd Interview)
                         </button>
-                        <button type="button" class="btn btn-danger btn-disabled" title="{{ lock_reason }}" disabled>
+
+                        <button type="button" class="btn btn-danger btn-disabled"
+                                title="{{ lock_reason }}" disabled>
                             Reject
                         </button>
+
+                        <button type="button" class="btn btn-skip btn-disabled"
+                                title="{{ lock_reason }}" disabled>
+                            Skip (Move to Offer)
+                        </button>
+
                     {% else %}
+
                         <form class="inline-form js-stage-decision" method="POST"
                             action="{{ url_for('candidate.accept_candidate', candidate_id=candidate.id) }}"
-                            data-decision="accept" data-candidate-name="{{ candidate.name }}"
+                            data-decision="accept"
+                            data-candidate-name="{{ candidate.name }}"
                             data-email="{{ candidate.email or '' }}"
                             data-position="{{ candidate.position or '' }}"
                             data-current-stage="First Interview"
                             data-next-status="second_interview">
+
                             <input type="hidden" name="tab" value="{{ stage_tab }}">
-                            <button type="submit" class="btn btn-primary">Accept (Schedule 2nd Interview)</button>
+
+                            <button type="submit" class="btn btn-primary">
+                                Accept (Schedule 2nd Interview)
+                            </button>
                         </form>
-                        
+
                         <form class="inline-form js-stage-decision" method="POST"
                             action="{{ url_for('candidate.reject_candidate', candidate_id=candidate.id) }}"
-                            data-decision="reject" data-candidate-name="{{ candidate.name }}"
+                            data-decision="reject"
+                            data-candidate-name="{{ candidate.name }}"
                             data-email="{{ candidate.email or '' }}"
                             data-position="{{ candidate.position or '' }}"
                             data-current-stage="First Interview">
+
                             <input type="hidden" name="tab" value="{{ stage_tab }}">
-                            <button type="submit" class="btn btn-danger">Reject</button>
+
+                            <button type="submit" class="btn btn-danger">
+                                Reject
+                            </button>
                         </form>
+
+                        <!-- FIRST INTERVIEW SKIP -> OFFER -->
+                        <form class="inline-form js-stage-decision" method="POST"
+                            action="{{ url_for('candidate.skip_candidate', candidate_id=candidate.id) }}"
+                            data-decision="skip"
+                            data-candidate-name="{{ candidate.name }}"
+                            data-email="{{ candidate.email or '' }}"
+                            data-position="{{ candidate.position or '' }}"
+                            data-current-stage="First Interview"
+                            data-next-status="offer">
+
+                            <input type="hidden" name="tab" value="{{ stage_tab }}">
+
+                            <button type="submit" class="btn btn-skip">
+                                Skip (Move to Offer)
+                            </button>
+                        </form>
+
                     {% endif %}
 
                     <form class="inline-form js-stage-decision" method="POST"
                         action="{{ url_for('candidate.cancel_candidate', candidate_id=candidate.id) }}"
-                        data-decision="cancel" data-candidate-name="{{ candidate.name }}">
+                        data-decision="cancel"
+                        data-candidate-name="{{ candidate.name }}"
+                        data-email="{{ candidate.email or '' }}">
+
                         <input type="hidden" name="tab" value="{{ stage_tab }}">
-                        <button type="submit" class="btn btn-light">Cancel</button>
+
+                        <button type="submit" class="btn btn-light">
+                            Cancel
+                        </button>
                     </form>
+
                 {% endif %}
+
 
                 {# Second Interview Tab #}
                 {% if stage_tab == 'second_interview' and candidate.status == 'second_interview' %}
@@ -1146,7 +1204,8 @@ endblock %} {% block extra_css %}
 
                     <form class="inline-form js-stage-decision" method="POST"
                         action="{{ url_for('candidate.cancel_candidate', candidate_id=candidate.id) }}"
-                        data-decision="cancel" data-candidate-name="{{ candidate.name }}">
+                        data-decision="cancel" data-candidate-name="{{ candidate.name }}"
+                        data-email="{{ candidate.email or '' }}">
                         <input type="hidden" name="tab" value="{{ stage_tab }}">
                         <button type="submit" class="btn btn-light">Cancel</button>
                     </form>
@@ -1177,7 +1236,8 @@ endblock %} {% block extra_css %}
 
                     <form class="inline-form js-stage-decision" method="POST"
                         action="{{ url_for('candidate.cancel_candidate', candidate_id=candidate.id) }}"
-                        data-decision="cancel" data-candidate-name="{{ candidate.name }}">
+                        data-decision="cancel" data-candidate-name="{{ candidate.name }}"
+                        data-email="{{ candidate.email or '' }}">
                         <input type="hidden" name="tab" value="{{ stage_tab }}">
                         <button type="submit" class="btn btn-light">Cancel</button>
                     </form>
@@ -1187,7 +1247,8 @@ endblock %} {% block extra_css %}
                 {% if stage_tab == 'joined' and candidate.status == 'joined' %}
                     <form class="inline-form js-stage-decision" method="POST"
                         action="{{ url_for('candidate.resign_candidate', candidate_id=candidate.id) }}"
-                        data-decision="resign" data-candidate-name="{{ candidate.name }}">
+                        data-decision="resign" data-candidate-name="{{ candidate.name }}"
+                        data-email="{{ candidate.email or '' }}">
                         <input type="hidden" name="tab" value="joined">
                         <button type="submit" class="btn btn-skip">Resign</button>
                     </form>
@@ -1495,44 +1556,68 @@ endblock %} {% block extra_css %}
                         </div>
                     </div>
 
-                    <!-- EMAIL RECIPIENT -->
-                    <div class="email-field" style="margin-bottom:12px;">
-                        <label style="display:block;margin-bottom:5px;font-size:12px;font-weight:700;">
-                            To (Recipient Email) <span style="color:red;">*</span>
-                        </label>
+                    <!-- EMAIL FIELDS: HIDE ONLY THESE WHEN EMAIL IS MISSING -->
+                    <div id="emailFields">
+                        <!-- EMAIL RECIPIENT -->
+                        <div class="email-field" style="margin-bottom:12px;">
+                            <label style="display:block;margin-bottom:5px;font-size:12px;font-weight:700;">
+                                To (Recipient Email) <span style="color:red;">*</span>
+                            </label>
 
-                        <input type="email"
-                               id="previewEmailTo"
-                               readonly
-                               style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+                            <input type="email"
+                                   id="previewEmailTo"
+                                   readonly
+                                   style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+                        </div>
+
+                        <!-- EMAIL SUBJECT -->
+                        <div class="email-field" style="margin-bottom:12px;">
+                            <label style="display:block;margin-bottom:5px;font-size:12px;font-weight:700;">
+                                Subject <span style="color:red;">*</span>
+                            </label>
+
+                            <input type="text"
+                                   id="previewEmailSubject"
+                                   style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+                        </div>
+
+                        <!-- EMAIL MESSAGE -->
+                        <div class="email-field" style="margin-bottom:12px;">
+                            <label style="display:block;margin-bottom:5px;font-size:12px;font-weight:700;">
+                                Email Message <span style="color:red;">*</span>
+                            </label>
+
+                            <textarea id="previewEmailBody"
+                                      rows="5"
+                                      style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;min-height:150px;font-size:13px;resize:vertical;"></textarea>
+                        </div>
+
+                        <p class="small-note"
+                           style="font-size:11px;color:#64748b;line-height:1.5;margin:0 0 14px;">
+                            Review the recipient and message before sending. Cancelling will not send the email or change the candidate status.
+                        </p>
                     </div>
 
-                    <!-- EMAIL SUBJECT -->
-                    <div class="email-field" style="margin-bottom:12px;">
-                        <label style="display:block;margin-bottom:5px;font-size:12px;font-weight:700;">
-                            Subject <span style="color:red;">*</span>
+                    <!-- FIRST INTERVIEW -> OFFER SKIP ATTACHMENT -->
+                    <div class="email-field"
+                        id="skipAttachmentField"
+                        style="display:none;margin-bottom:12px;padding:14px;background:#f8faff;border:1px solid #dbeafe;border-radius:10px;">
+
+                        <label for="skipEmailAttachment"
+                              style="display:block;margin-bottom:7px;font-size:13px;font-weight:700;">
+                            Offer Attachment
+                            <span style="color:#64748b;font-weight:400;">(Optional)</span>
                         </label>
 
-                        <input type="text"
-                               id="previewEmailSubject"
-                               style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+                        <input type="file"
+                              id="skipEmailAttachment"
+                              accept=".pdf,.doc,.docx,.jpeg,.jpg,.png"
+                              style="width:100%;font-size:13px;">
+
+                        <p style="margin:7px 0 0;font-size:11px;color:#64748b;">
+                            PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
+                        </p>
                     </div>
-
-                    <!-- EMAIL MESSAGE -->
-                    <div class="email-field" style="margin-bottom:12px;">
-                        <label style="display:block;margin-bottom:5px;font-size:12px;font-weight:700;">
-                            Email Message <span style="color:red;">*</span>
-                        </label>
-
-                        <textarea id="previewEmailBody"
-                                  rows="5"
-                                  style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;min-height:150px;font-size:13px;resize:vertical;"></textarea>
-                    </div>
-
-                    <p class="small-note"
-                       style="font-size:11px;color:#64748b;line-height:1.5;margin:0 0 14px;">
-                        Review the recipient and message before sending. Cancelling will not send the email or change the candidate status.
-                    </p>
 
                     <!-- REASON: INSIDE EMAIL PREVIEW CONTAINER -->
                     <div class="email-field"
@@ -1555,6 +1640,36 @@ endblock %} {% block extra_css %}
                         </p>
                     </div>
 
+                    <!-- RESIGN ATTACHMENT -->
+                    <div class="email-field"
+                        id="resignAttachmentField"
+                        style="display:none;margin-top:12px;padding:14px;background:#f8faff;border:1px solid #dbeafe;border-radius:10px;">
+
+                        <label for="resignAttachment"
+                              style="display:block;margin-bottom:7px;font-size:13px;font-weight:700;color:#334155;">
+                            Resignation Attachment
+                            <span style="color:#64748b;font-weight:400;">(Optional)</span>
+                        </label>
+
+                        <input type="file"
+                              id="resignAttachment"
+                              accept=".pdf,.doc,.docx,.jpeg,.jpg,.png"
+                              style="width:100%;font-size:13px;">
+
+                        <p style="margin:7px 0 0;font-size:11px;color:#64748b;">
+                            PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
+                        </p>
+                    </div>
+                </div>
+
+                <div id="manualNotificationNotice"
+                     style="display:none;margin-top:12px;padding:14px 16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;color:#9a3412;">
+                    <div style="font-size:13px;font-weight:800;margin-bottom:5px;">
+                        Candidate has no email address
+                    </div>
+                    <p style="margin:0;font-size:12px;line-height:1.6;">
+                        No email will be sent. Please contact the candidate by phone or another available method and explain this status update.
+                    </p>
                 </div>
 
                 <div class="modal-actions"
@@ -1650,8 +1765,10 @@ endblock %} {% block extra_css %}
             background:#7d8bb3;
         }
 
-        /* RESIGN: SHOW ONLY REASON */
-        #emailPreviewFields.reason-only > :not(#decisionReasonField) {
+        /* CANCEL / RESIGN: SHOW REASON ONLY
+          RESIGN ALSO ALLOWS ITS ATTACHMENT */
+        #emailPreviewFields.reason-only
+        > :not(#decisionReasonField):not(#resignAttachmentField) {
             display:none !important;
         }
 
@@ -1770,6 +1887,8 @@ endblock %} {% block extra_css %}
     const cancelDecision = document.getElementById("cancelDecision");
 
     const emailPreviewFields = document.getElementById("emailPreviewFields");
+    const emailFields = document.getElementById("emailFields");
+    const manualNotificationNotice = document.getElementById("manualNotificationNotice");
     const previewEmailTo = document.getElementById("previewEmailTo");
     const previewEmailSubject = document.getElementById("previewEmailSubject");
     const previewEmailBody = document.getElementById("previewEmailBody");
@@ -1782,6 +1901,18 @@ endblock %} {% block extra_css %}
 
     const decisionReasonField = document.getElementById("decisionReasonField");
     const decisionReason = document.getElementById("decisionReason");
+    
+    const skipAttachmentField =
+        document.getElementById("skipAttachmentField");
+
+    const skipEmailAttachment =
+        document.getElementById("skipEmailAttachment");
+    
+    const resignAttachmentField =
+        document.getElementById("resignAttachmentField");
+
+    const resignAttachment =
+        document.getElementById("resignAttachment");
 
     let pendingDecisionForm = null;
 
@@ -1920,6 +2051,21 @@ endblock %} {% block extra_css %}
             const activeTabField = this.querySelector('input[name="tab"]');
             const activeTab = activeTabField ? activeTabField.value : "";
 
+            const isSkipToOffer =
+                decision === "skip" &&
+                activeTab === "first_interview" &&
+                (this.dataset.nextStatus || "").trim().toLowerCase() === "offer";
+
+            // SECOND INTERVIEW ACCEPT -> OFFER
+            const isSecondInterviewAcceptToOffer =
+                decision === "accept" &&
+                activeTab === "second_interview" &&
+                (this.dataset.nextStatus || "").trim().toLowerCase() === "offer";
+
+            // Allow attachment only for these two Offer flows.
+            const showOfferAttachment =
+                isSkipToOffer || isSecondInterviewAcceptToOffer;
+
             const scheduleStage = getScheduleStage(decision, activeTab);
             const requiresSchedule = requiresInterviewSchedule(decision, activeTab);
 
@@ -1928,6 +2074,8 @@ endblock %} {% block extra_css %}
 
             emailPreviewFields.style.display = "none";
             emailPreviewFields.classList.remove("reason-only");
+            emailFields.style.display = "block";
+            manualNotificationNotice.style.display = "none";
 
             interviewScheduleFields.style.display = "none";
             decisionReasonField.style.display = "none";
@@ -1941,7 +2089,21 @@ endblock %} {% block extra_css %}
             decisionReason.placeholder = "Enter reason...";
 
             confirmDecision.disabled = false;
+            if (skipEmailAttachment) {
+                skipEmailAttachment.value = "";
+            }
 
+            if (skipAttachmentField) {
+                skipAttachmentField.style.display = "none";
+            }
+            // RESET RESIGN ATTACHMENT
+            if (resignAttachment) {
+                resignAttachment.value = "";
+            }
+
+            if (resignAttachmentField) {
+                resignAttachmentField.style.display = "none";
+            }
             // RESET SCHEDULE
             interviewDate.value = "";
             interviewDate.required = false;
@@ -1964,12 +2126,9 @@ endblock %} {% block extra_css %}
                 decisionModalEyebrow.textContent = "ACCEPT CANDIDATE";
                 decisionModalTitle.textContent = "Review acceptance email";
 
-                decisionModalDescription.textContent =
-                    "Review and edit the email before moving " +
-                    name +
-                    " to " +
-                    nextStatus +
-                    ".";
+                decisionModalDescription.textContent = email.trim()
+                    ? "Review and edit the email before moving " + name + " to " + nextStatus + "."
+                    : "No email address is available. You can still update the candidate status; please notify the candidate manually.";
 
                 previewEmailSubject.value =
                     "Recruitment Update - " + nextStatus;
@@ -1983,9 +2142,21 @@ endblock %} {% block extra_css %}
                     "We will share further information about the next steps with you in due course.\n\n" +
                     "Best regards,\nHR Team\nPro1 Global Home Center";
 
-                confirmDecision.textContent = "Send & Accept";
+                confirmDecision.textContent = email.trim() ? "Send & Accept" : "Confirm & Accept";
 
                 emailPreviewFields.style.display = "block";
+
+                // Show attachment for Second Interview -> Accept -> Offer only.
+                // Existing First Interview -> Skip -> Offer is handled below.
+                if (skipAttachmentField) {
+                    skipAttachmentField.style.display =
+                        isSecondInterviewAcceptToOffer ? "block" : "none";
+                }
+
+                if (!email.trim()) {
+                    emailFields.style.display = "none";
+                    manualNotificationNotice.style.display = "block";
+                }
 
                 if (requiresSchedule) {
                     interviewScheduleFields.style.display = "block";
@@ -2012,8 +2183,9 @@ endblock %} {% block extra_css %}
                 decisionModalEyebrow.textContent = "SKIP STAGE";
                 decisionModalTitle.textContent = "Review skip email";
 
-                decisionModalDescription.textContent =
-                    "Review the email and provide a reason for skipping this stage.";
+                decisionModalDescription.textContent = email.trim()
+                    ? "Review the email and provide a reason for skipping this stage."
+                    : "No email address is available. Provide a reason; the status will still be updated and the candidate must be notified manually.";
 
                 previewEmailSubject.value =
                     "Recruitment Stage Update - " + nextStatus;
@@ -2028,11 +2200,21 @@ endblock %} {% block extra_css %}
                     "Thank you for your continued interest in joining our company. We will keep you informed of the next steps.\n\n" +
                     "Best regards,\nHR Recruitment Team\nPro1 Global Home Center";
 
-                confirmDecision.textContent = "Send & Skip";
+                confirmDecision.textContent = email.trim() ? "Send & Skip" : "Confirm & Skip";
 
-                // Show email and reason in the same scrollable area
+                // Show schedule/reason even when email fields are hidden.
                 emailPreviewFields.style.display = "block";
+                if (!email.trim()) {
+                    emailFields.style.display = "none";
+                    manualNotificationNotice.style.display = "block";
+                }
                 decisionReasonField.style.display = "block";
+                
+                // Attachment is available only for First Interview -> Offer.
+                if (skipAttachmentField) {
+                    skipAttachmentField.style.display =
+                        isSkipToOffer ? "block" : "none";
+                }
 
                 decisionReason.required = true;
                 decisionReason.placeholder = "Enter reason for skipping this stage...";
@@ -2065,8 +2247,9 @@ endblock %} {% block extra_css %}
                 decisionModalEyebrow.textContent = "REJECT CANDIDATE";
                 decisionModalTitle.textContent = "Review rejection email";
 
-                decisionModalDescription.textContent =
-                    "Review the rejection email and provide a reason before confirming.";
+                decisionModalDescription.textContent = email.trim()
+                    ? "Review the rejection email and provide a reason before confirming."
+                    : "No email address is available. Provide a reason; the candidate status will still be updated and manual notification is required.";
 
                 previewEmailSubject.value =
                     "Reject The Recruitment Application";
@@ -2080,18 +2263,22 @@ endblock %} {% block extra_css %}
                     "We appreciate the time and effort you have invested in your application and wish you success in your future career.\n\n" +
                     "Best regards,\nHR Recruitment Team\nPro1 Global Home Center";
 
-                confirmDecision.textContent = "Send & Reject";
+                confirmDecision.textContent = email.trim() ? "Send & Reject" : "Confirm & Reject";
 
                 emailPreviewFields.style.display = "block";
+                if (!email.trim()) {
+                    emailFields.style.display = "none";
+                    manualNotificationNotice.style.display = "block";
+                }
                 decisionReasonField.style.display = "block";
 
                 decisionReason.required = true;
                 decisionReason.placeholder = "Enter reason for rejection...";
             }
 
-            // ==================================
+            // ==========================================
             // CANCEL
-            // ==================================
+            // ==========================================
             else if (decision === "cancel") {
 
                 decisionModal.classList.add("decision-cancel");
@@ -2101,12 +2288,24 @@ endblock %} {% block extra_css %}
                 decisionModalTitle.textContent = "Cancel this candidate?";
 
                 decisionModalDescription.textContent =
-                    "You are cancelling " +
-                    name +
-                    " from the current recruitment stage. Do you want to continue?";
+                    "You are cancelling " + name +
+                    " from the current recruitment stage. Please provide a reason before confirming.";
 
-                confirmDecision.textContent = "Yes, Cancel";
+                // Show reason only — hide email and interview schedule fields
+                emailPreviewFields.style.display = "block";
+                emailPreviewFields.classList.add("reason-only");
+
+                emailFields.style.display = "none";
+                interviewScheduleFields.style.display = "none";
+                manualNotificationNotice.style.display = "none";
+
+                decisionReasonField.style.display = "block";
+                decisionReason.required = true;
+                decisionReason.placeholder = "Enter reason for cancellation...";
+
+                confirmDecision.textContent = "Confirm Cancellation";
             }
+                        
 
             // ==================================
             // RESIGN
@@ -2121,13 +2320,17 @@ endblock %} {% block extra_css %}
 
                 decisionModalDescription.textContent =
                     name +
-                    " will be moved from Joined to Resigned. Please provide a reason.";
+                    " will be moved from Joined to Resigned. Please provide a reason and optional attachment.";
 
-                // Show only reason field
+                // Show reason and optional attachment
                 emailPreviewFields.style.display = "block";
                 emailPreviewFields.classList.add("reason-only");
 
                 decisionReasonField.style.display = "block";
+
+                if (resignAttachmentField) {
+                    resignAttachmentField.style.display = "block";
+                }
 
                 decisionReason.value = "";
                 decisionReason.required = true;
@@ -2135,7 +2338,7 @@ endblock %} {% block extra_css %}
 
                 confirmDecision.textContent = "Yes, Mark Resign";
             }
-
+                        
             // SHOW MODAL
             decisionModal.style.display = "flex";
 
@@ -2202,11 +2405,27 @@ endblock %} {% block extra_css %}
                 ? activeTabField.value
                 : "";
 
+            const isSkipToOffer =
+                decision === "skip" &&
+                activeTab === "first_interview" &&
+                (originalForm.dataset.nextStatus || "").trim().toLowerCase() === "offer";
+
+            // SECOND INTERVIEW ACCEPT -> OFFER
+            const isSecondInterviewAcceptToOffer =
+                decision === "accept" &&
+                activeTab === "second_interview" &&
+                (originalForm.dataset.nextStatus || "").trim().toLowerCase() === "offer";
+
+            const allowOfferAttachment =
+                isSkipToOffer || isSecondInterviewAcceptToOffer;
+
             const scheduleStage = getScheduleStage(decision, activeTab);
             const requiresSchedule = requiresInterviewSchedule(decision, activeTab);
 
-            const requiresEmail = ["accept", "skip", "reject"].includes(decision);
-            const requiresReason = ["skip", "reject", "resign"].includes(decision);
+            const candidateEmail = (originalForm.dataset.email || "").trim();
+            const requiresEmail =
+                ["accept", "skip", "reject"].includes(decision) && candidateEmail !== "";
+            const requiresReason = ["skip", "reject", "cancel", "resign"].includes(decision);
 
             // ==================================
             // HIDDEN FIELD HELPER
@@ -2304,11 +2523,9 @@ endblock %} {% block extra_css %}
                     if (!previewEmailTo.checkValidity()) {
                         previewEmailTo.reportValidity();
                     }
-
                     else if (!previewEmailSubject.value.trim()) {
                         previewEmailSubject.reportValidity();
                     }
-
                     else {
                         previewEmailBody.reportValidity();
                     }
@@ -2318,11 +2535,110 @@ endblock %} {% block extra_css %}
 
                 setHiddenField("email_to", previewEmailTo.value.trim());
                 setHiddenField("email_subject", previewEmailSubject.value.trim());
-
-                // IMPORTANT:
-                // Email body contains ONLY the email message.
-                // Skip / Reject reason is NOT appended to this field.
+                // Email body contains only the email message, never the reason.
                 setHiddenField("email_body", previewEmailBody.value.trim());
+            } else {
+                // Ensure no stale email payload is submitted for candidates without email.
+                ["email_to", "email_subject", "email_body"].forEach(function (fieldName) {
+                    const field = originalForm.querySelector(
+                        'input[type="hidden"][name="' + fieldName + '"]'
+                    );
+                    if (field) field.remove();
+                });
+            }
+            
+            // ==========================================
+            // VALIDATE FIRST INTERVIEW -> OFFER ATTACHMENT
+            // ==========================================
+
+            let selectedSkipAttachment = null;
+
+            if (allowOfferAttachment && skipEmailAttachment) {
+
+                selectedSkipAttachment =
+                    skipEmailAttachment.files.length
+                        ? skipEmailAttachment.files[0]
+                        : null;
+
+                if (selectedSkipAttachment) {
+
+                    const allowedExtensions = [
+                        "pdf", "doc", "docx", "jpeg", "jpg", "png"
+                    ];
+
+                    const fileName = selectedSkipAttachment.name;
+
+                    const extension = fileName.includes(".")
+                        ? fileName.split(".").pop().toLowerCase()
+                        : "";
+
+                    if (!allowedExtensions.includes(extension)) {
+                        alert(
+                            "Attachment only supports PDF, DOC, DOCX, JPEG, JPG and PNG."
+                        );
+                        skipEmailAttachment.focus();
+                        return;
+                    }
+
+                    if (selectedSkipAttachment.size === 0) {
+                        alert("The selected attachment is empty.");
+                        skipEmailAttachment.focus();
+                        return;
+                    }
+
+                    if (selectedSkipAttachment.size > 10 * 1024 * 1024) {
+                        alert("Attachment cannot exceed 10 MB.");
+                        skipEmailAttachment.focus();
+                        return;
+                    }
+                }
+            }
+
+            // ==========================================
+            // VALIDATE RESIGN ATTACHMENT
+            // ==========================================
+
+            let selectedResignAttachment = null;
+
+            if (decision === "resign" && resignAttachment) {
+
+                selectedResignAttachment =
+                    resignAttachment.files.length
+                        ? resignAttachment.files[0]
+                        : null;
+
+                if (selectedResignAttachment) {
+
+                    const allowedExtensions = [
+                        "pdf", "doc", "docx", "jpeg", "jpg", "png"
+                    ];
+
+                    const fileName = selectedResignAttachment.name;
+
+                    const extension = fileName.includes(".")
+                        ? fileName.split(".").pop().toLowerCase()
+                        : "";
+
+                    if (!allowedExtensions.includes(extension)) {
+                        alert(
+                            "Attachment only supports PDF, DOC, DOCX, JPEG, JPG and PNG."
+                        );
+                        resignAttachment.focus();
+                        return;
+                    }
+
+                    if (selectedResignAttachment.size === 0) {
+                        alert("The selected attachment is empty.");
+                        resignAttachment.focus();
+                        return;
+                    }
+
+                    if (selectedResignAttachment.size > 10 * 1024 * 1024) {
+                        alert("Attachment cannot exceed 10 MB.");
+                        resignAttachment.focus();
+                        return;
+                    }
+                }
             }
 
             // ==================================
@@ -2359,6 +2675,38 @@ endblock %} {% block extra_css %}
 
             decisionModal.style.display = "none";
             pendingDecisionForm = null;
+
+            // ==========================================
+            // APPEND OPTIONAL ATTACHMENT
+            // FIRST INTERVIEW -> OFFER ONLY
+            // ==========================================
+
+            if (
+                allowOfferAttachment &&
+                selectedSkipAttachment &&
+                skipEmailAttachment
+            ) {
+                skipEmailAttachment.name = "email_attachment";
+
+                originalForm.enctype = "multipart/form-data";
+
+                originalForm.appendChild(skipEmailAttachment);
+            }
+            // ==========================================
+            // APPEND OPTIONAL RESIGN ATTACHMENT
+            // ==========================================
+
+            if (
+                decision === "resign" &&
+                selectedResignAttachment &&
+                resignAttachment
+            ) {
+                resignAttachment.name = "resign_attachment";
+
+                originalForm.enctype = "multipart/form-data";
+
+                originalForm.appendChild(resignAttachment);
+            }
 
             HTMLFormElement.prototype.submit.call(originalForm);
         });

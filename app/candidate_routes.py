@@ -2,6 +2,8 @@ import re
 import uuid
 from pathlib import Path
 import os
+from io import BytesIO
+from flask import send_file
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -136,7 +138,7 @@ PIPELINE_TABS = {
         "next_status": "second_interview",
         "reject_status": "first_interview_reject",
         "cancel_status": "first_interview_cancel",
-        "skip_status": None,
+        "skip_status": "offer",  # Skip → Offer (Second Interview ကို ကျော်)
     },
     "second_interview": {
         "title": "Second Interview",
@@ -338,6 +340,7 @@ def current_department_id():
 
 
 
+
 def candidate_is_accessible(cur, candidate_id, lock=False, permission="can_view"):
     """
     Check whether the current user has permission to access a candidate.
@@ -369,7 +372,8 @@ def candidate_is_accessible(cur, candidate_id, lock=False, permission="can_view"
             c.id,
             c.branch_id,
             c.department_id,
-            c.status
+            c.status,
+            c.email
         FROM public.candidates c
         WHERE c.id = %s
         AND c.deleted_at IS NULL
@@ -406,7 +410,9 @@ def candidate_is_accessible(cur, candidate_id, lock=False, permission="can_view"
         "branch_id": row[1],
         "department_id": row[2],
         "status": row[3],
+        "email": row[4],
     }
+
 
 def record_status_history(
     cur,
@@ -416,10 +422,11 @@ def record_status_history(
     action,
     remarks=None,
 ):
-    """Record a status transition in the current transaction."""
+    """Record a status transition and return its history ID."""
+
     cur.execute(
         """
-        INSERT INTO candidate_status_history (
+        INSERT INTO public.candidate_status_history (
             candidate_id,
             from_status,
             to_status,
@@ -430,6 +437,7 @@ def record_status_history(
             remarks
         )
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        RETURNING id
         """,
         (
             candidate_id,
@@ -442,6 +450,11 @@ def record_status_history(
             remarks,
         ),
     )
+
+    result = cur.fetchone()
+
+    return result[0] if result else None
+
 
 def _truncate_value(value, limit=200):
     """Trim long values for JSON diff storage."""
@@ -801,7 +814,7 @@ def add_candidate():
 
     name = (request.form.get("name") or "").strip()
     phone = (request.form.get("phone") or "").strip()
-    email = (request.form.get("email") or "").strip()
+    email = (request.form.get("email") or "").strip() or None
 
     address = (
         request.form.get("address") or ""
@@ -830,7 +843,11 @@ def add_candidate():
     ).strip()
 
     cv_file = request.files.get("cv_file")
-    attachment_file = request.files.get("other_attachment")
+
+    attachment_files = [
+        file for file in request.files.getlist("other_attachment")
+        if file and file.filename
+    ]
 
     errors = []
     duplicate_candidates = []
@@ -1127,7 +1144,7 @@ def add_candidate():
             "Enter a valid phone number containing 7-15 digits."
         )
 
-    if not validate_email(email):
+    if email and not validate_email(email):
         errors.append("Enter a valid email address.")
 
     if nrc and len(nrc) > 50:
@@ -1175,11 +1192,93 @@ def add_candidate():
             )
 
     # --------------------------------------------------
-    # 6. Validate CV file
+    # 6. Validate CV and other attachment files
     # --------------------------------------------------
 
+    allowed_cv_extensions = {
+        "pdf", "doc", "docx", "jpeg", "jpg", "png"
+    }
+
+    allowed_attachment_extensions = {
+        "pdf", "doc", "docx", "jpeg", "jpg", "png"
+    }
+
+    max_file_size = 10 * 1024 * 1024  # 10 MB
+
+    # ------------------------------------------
+    # Validate CV / Resume
+    # ------------------------------------------
+
     if not cv_file or not cv_file.filename:
+
         errors.append("Please select a CV / resume file.")
+
+    else:
+
+        cv_filename = cv_file.filename.strip()
+
+        if "." not in cv_filename:
+
+            errors.append(
+                "CV only supports PDF, DOC, DOCX, JPEG, JPG and PNG."
+            )
+
+        else:
+
+            cv_extension = cv_filename.rsplit(".", 1)[-1].lower()
+
+            if cv_extension not in allowed_cv_extensions:
+
+                errors.append(
+                    "CV only supports PDF, DOC, DOCX, JPEG, JPG and PNG."
+                )
+
+            else:
+
+                cv_file.stream.seek(0, 2)
+                cv_size = cv_file.stream.tell()
+                cv_file.stream.seek(0)
+
+                if cv_size > max_file_size:
+
+                    errors.append(
+                        "CV file must not exceed 10 MB."
+                    )
+
+    # ------------------------------------------
+    # Validate Other Attachments
+    # ------------------------------------------
+
+    for attachment_file in attachment_files:
+
+        filename = attachment_file.filename.strip()
+
+        if "." not in filename:
+
+            errors.append(
+                "Other attachment only supports PDF, DOC, DOCX, JPEG, JPG and PNG."
+            )
+            break
+
+        extension = filename.rsplit(".", 1)[-1].lower()
+
+        if extension not in allowed_attachment_extensions:
+
+            errors.append(
+                "Other attachment only supports PDF, DOC, DOCX, JPEG, JPG and PNG."
+            )
+            break
+
+        attachment_file.stream.seek(0, 2)
+        file_size = attachment_file.stream.tell()
+        attachment_file.stream.seek(0)
+
+        if file_size > max_file_size:
+
+            errors.append(
+                "Each other attachment must not exceed 10 MB."
+            )
+            break
 
     # --------------------------------------------------
     # 7. Return validation errors
@@ -1205,7 +1304,7 @@ def add_candidate():
     committed = False
 
     cv_path = None
-    attachment_path = None
+    attachment_paths = []
 
     phone_digits = "".join(
         character
@@ -1213,7 +1312,7 @@ def add_candidate():
         if character.isdigit()
     )
 
-    normalized_email = email.strip().lower()
+    normalized_email = email.strip().lower() if email else None
 
     # --------------------------------------------------
     # Helper: Fetch duplicate candidate previews
@@ -1512,13 +1611,13 @@ def add_candidate():
             cv_path = save_upload(cv_file, "cv")
             uploaded_paths.append(cv_path)
 
-            if attachment_file and attachment_file.filename:
-
+            for attachment_file in attachment_files:
                 attachment_path = save_upload(
                     attachment_file,
                     "attachment"
                 )
 
+                attachment_paths.append(attachment_path)
                 uploaded_paths.append(attachment_path)
 
             # ------------------------------------------
@@ -1566,7 +1665,7 @@ def add_candidate():
                     department_id,
                     branch_id,
                     cv_path,
-                    attachment_path,
+                    json.dumps(attachment_paths) if attachment_paths else None,
                     user_id,
                     user_id,
                 ),
@@ -2088,12 +2187,20 @@ def get_available_branches():
 # --------------------------------------------------
 # CANDIDATE DECISION EMAIL HELPER
 # --------------------------------------------------
-def _send_candidate_decision_email(recipient, subject, body):
-    """
-    Send the candidate decision email through SMTP.
 
-    Raises an exception if SMTP configuration is invalid
-    or if the email cannot be sent.
+
+def _send_candidate_decision_email(
+    recipient,
+    subject,
+    body,
+    attachment=None,
+):
+    """
+    Send candidate decision email through SMTP.
+
+    attachment:
+        Optional tuple:
+        (filename, content_type, file_data)
     """
 
     recipient = (recipient or "").strip()
@@ -2110,9 +2217,7 @@ def _send_candidate_decision_email(recipient, subject, body):
         "smtp.gmail.com",
     ).strip()
 
-    smtp_port = int(
-        os.getenv("SMTP_PORT", "587")
-    )
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
 
     smtp_username = os.getenv(
         "SMTP_USERNAME",
@@ -2142,12 +2247,7 @@ def _send_candidate_decision_email(recipient, subject, body):
         .lower()
         in ("1", "true", "yes", "on")
     )
-    # print("SMTP HOST:", smtp_host)
-    # print("SMTP PORT:", smtp_port)
-    # print("SMTP USERNAME:", smtp_username)
-    # print("SMTP SENDER:", smtp_sender)
-    # print("SMTP TLS:", use_tls)
-    # print("SMTP SSL:", use_ssl)
+
     if (
         not smtp_host
         or not smtp_username
@@ -2160,18 +2260,37 @@ def _send_candidate_decision_email(recipient, subject, body):
 
     if use_ssl and use_tls:
         raise ValueError(
-            "SMTP_USE_SSL and SMTP_USE_TLS cannot "
-            "both be enabled."
+            "SMTP_USE_SSL and SMTP_USE_TLS cannot both be enabled."
         )
 
-    # Prepare email message.
     message = EmailMessage()
     message["Subject"] = subject
     message["From"] = smtp_sender
     message["To"] = recipient
     message.set_content(body)
 
-    # Send email before changing candidate status.
+    if attachment:
+        filename, content_type, file_data = attachment
+
+        maintype, subtype = (
+            (content_type or "application/octet-stream").split("/", 1)
+            if "/" in (content_type or "")
+            else ("application", "octet-stream")
+        )
+
+        message.add_attachment(
+            file_data,
+            maintype=maintype,
+            subtype=subtype,
+            filename=filename,
+        )
+
+    def send_and_check(server):
+        refused = server.send_message(message)
+
+        if refused:
+            raise smtplib.SMTPRecipientsRefused(refused)
+
     if use_ssl:
         with smtplib.SMTP_SSL(
             smtp_host,
@@ -2179,12 +2298,13 @@ def _send_candidate_decision_email(recipient, subject, body):
             timeout=20,
             context=ssl.create_default_context(),
         ) as server:
+
             server.login(
                 smtp_username,
                 smtp_password,
             )
 
-            server.send_message(message)
+            send_and_check(server)
 
     else:
         with smtplib.SMTP(
@@ -2192,6 +2312,7 @@ def _send_candidate_decision_email(recipient, subject, body):
             smtp_port,
             timeout=20,
         ) as server:
+
             server.ehlo()
 
             if use_tls:
@@ -2205,7 +2326,8 @@ def _send_candidate_decision_email(recipient, subject, body):
                 smtp_password,
             )
 
-            server.send_message(message)
+            send_and_check(server)
+
 
 # --------------------------------------------------
 # CANDIDATE PIPELINE
@@ -2673,6 +2795,7 @@ def _check_interview_decision_allowed(cur, candidate_id, active_tab):
 @login_required
 def accept_candidate(candidate_id):
 
+    import os
     import re
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -2690,25 +2813,100 @@ def accept_candidate(candidate_id):
     if not next_status:
         abort(400)
 
-    recipient = (
-        request.form.get("email_to") or ""
-    ).strip()
-
-    subject = (
-        request.form.get("email_subject") or ""
-    ).strip()
-
-    body = (
-        request.form.get("email_body") or ""
-    ).strip()
+    recipient = (request.form.get("email_to") or "").strip()
+    subject = (request.form.get("email_subject") or "").strip()
+    body = (request.form.get("email_body") or "").strip()
 
     remarks = (
         request.form.get("remarks") or ""
     ).strip() or None
 
-    # ==================================================
+    # --------------------------------------------------
+    # OFFER ATTACHMENT: ONLY SECOND INTERVIEW -> OFFER
+    # --------------------------------------------------
+
+    is_second_interview_to_offer = (
+        active_tab == "second_interview"
+        and next_status == "offer"
+    )
+
+    uploaded_file = request.files.get("email_attachment")
+
+    attachment = None
+
+    if uploaded_file and uploaded_file.filename:
+
+        # Reject attachments from all other Accept flows.
+        if not is_second_interview_to_offer:
+            flash(
+                "Attachment is not allowed for this acceptance stage.",
+                "error",
+            )
+            return _candidate_list_redirect(active_tab)
+
+        filename = os.path.basename(
+            uploaded_file.filename
+        ).strip()
+
+        allowed_extensions = {
+            "pdf",
+            "doc",
+            "docx",
+            "jpeg",
+            "jpg",
+            "png",
+        }
+
+        extension = (
+            filename.rsplit(".", 1)[1].lower()
+            if "." in filename
+            else ""
+        )
+
+        if extension not in allowed_extensions:
+            flash(
+                "Offer attachment only supports PDF, DOC, DOCX, JPEG, JPG and PNG.",
+                "error",
+            )
+            return _candidate_list_redirect(active_tab)
+
+        if len(filename) > 255:
+            flash(
+                "Attachment filename cannot exceed 255 characters.",
+                "error",
+            )
+            return _candidate_list_redirect(active_tab)
+
+        file_data = uploaded_file.read()
+
+        if not file_data:
+            flash(
+                "The selected attachment is empty.",
+                "error",
+            )
+            return _candidate_list_redirect(active_tab)
+
+        if len(file_data) > 10 * 1024 * 1024:
+            flash(
+                "Offer attachment cannot exceed 10 MB.",
+                "error",
+            )
+            return _candidate_list_redirect(active_tab)
+
+        content_type = (
+            uploaded_file.mimetype
+            or "application/octet-stream"
+        )
+
+        attachment = (
+            filename,
+            content_type,
+            file_data,
+        )
+
+    # --------------------------------------------------
     # INTERVIEW SCHEDULE INPUT
-    # ==================================================
+    # --------------------------------------------------
 
     interview_stage = None
     interview_date = None
@@ -2773,10 +2971,6 @@ def accept_candidate(candidate_id):
             )
             return _candidate_list_redirect(active_tab)
 
-        # ----------------------------------------------
-        # CHECK FUTURE DATE AND TIME (YANGON TIMEZONE)
-        # ----------------------------------------------
-
         now_yangon = datetime.now(
             ZoneInfo("Asia/Yangon")
         )
@@ -2795,29 +2989,11 @@ def accept_candidate(candidate_id):
             )
             return _candidate_list_redirect(active_tab)
 
-        # ==================================================
-        # REMOVE ALL EXISTING INTERVIEW SCHEDULE SECTIONS
-        # ==================================================
-
-        # Normalize line endings first.
         body = (
             body
             .replace("\r\n", "\n")
             .replace("\r", "\n")
         )
-
-        # Remove every existing Interview Schedule section.
-        # Supports:
-        # Interview Schedule
-        # Date: 11/11/2026
-        # Time: 10:30 AM
-        # Interviewer: HR
-        #
-        # Also supports:
-        # Interview Schedule
-        # Date: 11 November 2026
-        # Time: 10:30 AM
-        # Interviewer: HR
 
         body = re.sub(
             r"(?im)"
@@ -2829,16 +3005,11 @@ def accept_candidate(candidate_id):
             body,
         )
 
-        # Clean excessive blank lines.
         body = re.sub(
             r"\n[ \t]*\n(?:[ \t]*\n)+",
             "\n\n",
             body,
         ).strip()
-
-        # ==================================================
-        # APPEND EXACTLY ONE INTERVIEW SCHEDULE
-        # ==================================================
 
         formatted_date = interview_date.strftime(
             "%d %B %Y"
@@ -2860,29 +3031,14 @@ def accept_candidate(candidate_id):
         else:
             body = schedule_text
 
-    # ==================================================
-    # EMAIL VALIDATION
-    # ==================================================
-
-    if not recipient or not subject or not body:
-
-        flash(
-            "Email recipient, subject and message are required. "
-            "Candidate status was not changed.",
-            "error",
-        )
-
-        return _candidate_list_redirect(active_tab)
+    # --------------------------------------------------
+    # DATABASE
+    # --------------------------------------------------
 
     conn = get_connection()
 
     try:
-
         with conn.cursor() as cur:
-
-            # ==================================================
-            # CHECK CANDIDATE ACCESS
-            # ==================================================
 
             candidate = candidate_is_accessible(
                 cur,
@@ -2891,20 +3047,35 @@ def accept_candidate(candidate_id):
             )
 
             if candidate["status"] not in config["statuses"]:
-
                 conn.rollback()
-
                 flash(
                     "Candidate status has changed or is not in this stage.",
                     "error",
                 )
-
                 return _candidate_list_redirect(active_tab)
 
-            # ==================================================
-            # CHECK PREVIOUS INTERVIEW TIME
-            # ==================================================
+            candidate_email = (
+                candidate.get("email") or ""
+            ).strip()
 
+            has_email = bool(candidate_email)
+
+            if has_email and not recipient:
+                recipient = candidate_email
+
+            # Email is required only when candidate has email.
+            if has_email and (
+                not recipient or not subject or not body
+            ):
+                conn.rollback()
+                flash(
+                    "Email recipient, subject and message are required. "
+                    "Candidate status was not changed.",
+                    "error",
+                )
+                return _candidate_list_redirect(active_tab)
+
+            # Check interview decision time.
             allowed, error_message = (
                 _check_interview_decision_allowed(
                     cur,
@@ -2914,47 +3085,41 @@ def accept_candidate(candidate_id):
             )
 
             if not allowed:
-
                 conn.rollback()
-
-                flash(
-                    error_message,
-                    "error",
-                )
-
+                flash(error_message, "error")
                 return _candidate_list_redirect(active_tab)
 
-            # ==================================================
-            # STEP 1: SEND EMAIL
-            # ==================================================
+            # --------------------------------------------------
+            # SEND EMAIL WITH OPTIONAL OFFER ATTACHMENT
+            # --------------------------------------------------
 
-            try:
+            if has_email:
 
-                _send_candidate_decision_email(
-                    recipient,
-                    subject,
-                    body,
-                )
+                try:
+                    _send_candidate_decision_email(
+                        recipient,
+                        subject,
+                        body,
+                        attachment=attachment,
+                    )
 
-            except Exception:
+                except Exception:
+                    conn.rollback()
 
-                conn.rollback()
+                    current_app.logger.exception(
+                        "Candidate acceptance email failed."
+                    )
 
-                current_app.logger.exception(
-                    "Candidate acceptance email failed."
-                )
+                    flash(
+                        "Email could not be sent. Candidate status "
+                        "and history were not changed.",
+                        "error",
+                    )
+                    return _candidate_list_redirect(active_tab)
 
-                flash(
-                    "Email could not be sent. Candidate status "
-                    "and history were not changed.",
-                    "error",
-                )
-
-                return _candidate_list_redirect(active_tab)
-
-            # ==================================================
-            # STEP 2: SAVE INTERVIEW SCHEDULE
-            # ==================================================
+            # --------------------------------------------------
+            # SAVE INTERVIEW SCHEDULE
+            # --------------------------------------------------
 
             if interview_stage:
 
@@ -2973,12 +3138,10 @@ def accept_candidate(candidate_id):
                     VALUES (
                         %s, %s, %s, %s, %s, 'scheduled', %s
                     )
-
                     ON CONFLICT (
                         candidate_id,
                         interview_stage
                     )
-
                     DO UPDATE SET
                         interview_date = EXCLUDED.interview_date,
                         interview_time = EXCLUDED.interview_time,
@@ -2998,9 +3161,9 @@ def accept_candidate(candidate_id):
                     ),
                 )
 
-            # ==================================================
-            # STEP 3: UPDATE CANDIDATE STATUS
-            # ==================================================
+            # --------------------------------------------------
+            # UPDATE CANDIDATE STATUS
+            # --------------------------------------------------
 
             cur.execute(
                 """
@@ -3015,11 +3178,11 @@ def accept_candidate(candidate_id):
                 ),
             )
 
-            # ==================================================
-            # STEP 4: RECORD STATUS HISTORY
-            # ==================================================
+            # --------------------------------------------------
+            # SAVE STATUS HISTORY
+            # --------------------------------------------------
 
-            record_status_history(
+            history_id = record_status_history(
                 cur,
                 candidate_id,
                 candidate["status"],
@@ -3028,30 +3191,66 @@ def accept_candidate(candidate_id):
                 remarks=remarks,
             )
 
-        # ==================================================
-        # COMMIT TRANSACTION
-        # ==================================================
+            # --------------------------------------------------
+            # SAVE OFFER ATTACHMENT IN SAME HISTORY ROW
+            # --------------------------------------------------
+
+            if attachment:
+
+                filename, content_type, file_data = attachment
+
+                cur.execute(
+                    """
+                    UPDATE public.candidate_status_history
+                    SET
+                        attachment_file_name = %s,
+                        attachment_content_type = %s,
+                        attachment_file_size = %s,
+                        attachment_file_data = %s
+                    WHERE id = %s
+                    """,
+                    (
+                        filename,
+                        content_type,
+                        len(file_data),
+                        file_data,
+                        history_id,
+                    ),
+                )
 
         conn.commit()
 
+        if has_email:
+            message = "Email sent and candidate moved to "
+        else:
+            message = "Candidate moved to "
+
         flash(
-            "Email sent and candidate moved to "
+            message
             + next_status.replace("_", " ").title()
             + (
                 ". Interview schedule and interviewer saved."
                 if interview_stage
                 else "."
+            )
+            + (
+                " Offer attachment saved successfully."
+                if attachment
+                else ""
+            )
+            + (
+                ""
+                if has_email
+                else " Please notify the candidate manually."
             ),
             "success",
         )
 
     except HTTPException:
-
         conn.rollback()
         raise
 
     except Exception:
-
         conn.rollback()
 
         current_app.logger.exception(
@@ -3065,13 +3264,9 @@ def accept_candidate(candidate_id):
         )
 
     finally:
-
         conn.close()
 
     return _candidate_list_redirect(active_tab)
-
-
-
 
 @candidate_bp.route("/interview-schedules", methods=["GET"])
 @login_required
@@ -4487,43 +4682,21 @@ def reject_candidate(candidate_id):
     if not reject_status:
         abort(400)
 
-    recipient = (
-        request.form.get("email_to") or ""
-    ).strip()
-
-    subject = (
-        request.form.get("email_subject") or ""
-    ).strip()
-
-    body = (
-        request.form.get("email_body") or ""
-    ).strip()
-
-    # Required reason - Database only
-    remarks = (
-        request.form.get("remarks") or ""
-    ).strip()
+    recipient = (request.form.get("email_to") or "").strip()
+    subject = (request.form.get("email_subject") or "").strip()
+    body = (request.form.get("email_body") or "").strip()
+    remarks = (request.form.get("remarks") or "").strip()
 
     if not remarks:
         flash(
-            "Please enter a rejection reason. "
-            "Candidate status was not changed.",
+            "Please enter a rejection reason. Candidate status was not changed.",
             "error",
         )
         return _candidate_list_redirect(active_tab)
 
     if len(remarks) > 1000:
         flash(
-            "Reason cannot exceed 1000 characters. "
-            "Candidate status was not changed.",
-            "error",
-        )
-        return _candidate_list_redirect(active_tab)
-
-    if not recipient or not subject or not body:
-        flash(
-            "Email recipient, subject and message are required. "
-            "Candidate status was not changed.",
+            "Reason cannot exceed 1000 characters. Candidate status was not changed.",
             "error",
         )
         return _candidate_list_redirect(active_tab)
@@ -4541,17 +4714,33 @@ def reject_candidate(candidate_id):
 
             if candidate["status"] not in config["statuses"]:
                 conn.rollback()
-
                 flash(
                     "Candidate could not be rejected from this stage.",
                     "error",
                 )
-
                 return _candidate_list_redirect(active_tab)
 
-            # ==================================================
-            # CHECK INTERVIEW TIME
-            # ==================================================
+            # Check whether the candidate has an email address.
+            candidate_email = (
+                candidate.get("email") or ""
+            ).strip()
+
+            has_email = bool(candidate_email)
+
+            # Email fields are required only when candidate has an email.
+            if has_email and not recipient:
+                recipient = candidate_email
+
+            if has_email and (
+                not recipient or not subject or not body
+            ):
+                conn.rollback()
+                flash(
+                    "Email recipient, subject and message are required. "
+                    "Candidate status was not changed.",
+                    "error",
+                )
+                return _candidate_list_redirect(active_tab)
 
             allowed, error_message = (
                 _check_interview_decision_allowed(
@@ -4563,38 +4752,35 @@ def reject_candidate(candidate_id):
 
             if not allowed:
                 conn.rollback()
-
                 flash(error_message, "error")
-
-                return _candidate_list_redirect(active_tab)
-            
-            # STEP 1: Send rejection email.
-            # IMPORTANT: Reason is NOT included in email.
-            try:
-                _send_candidate_decision_email(
-                    recipient,
-                    subject,
-                    body,
-                )
-
-            except Exception:
-                conn.rollback()
-
-                current_app.logger.exception(
-                    "Candidate rejection email failed. "
-                    "Candidate status was not updated."
-                )
-
-                flash(
-                    "Rejection email could not be sent. "
-                    "Candidate status and history were not changed. "
-                    "Please check SMTP settings and try again.",
-                    "error",
-                )
-
                 return _candidate_list_redirect(active_tab)
 
-            # STEP 2: Change candidate status.
+            # Send email only when the candidate has an email address.
+            if has_email:
+                try:
+                    _send_candidate_decision_email(
+                        recipient,
+                        subject,
+                        body,
+                    )
+
+                except Exception:
+                    conn.rollback()
+
+                    current_app.logger.exception(
+                        "Candidate rejection email failed. "
+                        "Candidate status was not updated."
+                    )
+
+                    flash(
+                        "Rejection email could not be sent. "
+                        "Candidate status and history were not changed. "
+                        "Please check SMTP settings and try again.",
+                        "error",
+                    )
+                    return _candidate_list_redirect(active_tab)
+
+            # Update candidate status.
             cur.execute(
                 """
                 UPDATE candidates
@@ -4605,7 +4791,7 @@ def reject_candidate(candidate_id):
                 (reject_status, candidate_id),
             )
 
-            # STEP 3: Save reason in database remarks only.
+            # Save reason in database only.
             record_status_history(
                 cur,
                 candidate_id,
@@ -4617,12 +4803,20 @@ def reject_candidate(candidate_id):
 
         conn.commit()
 
-        flash(
-            "Rejection email sent and candidate status changed to "
-            + reject_status.replace("_", " ").title()
-            + ".",
-            "success",
-        )
+        if has_email:
+            flash(
+                "Rejection email sent and candidate status changed to "
+                + reject_status.replace("_", " ").title()
+                + ".",
+                "success",
+            )
+        else:
+            flash(
+                "Candidate status changed to "
+                + reject_status.replace("_", " ").title()
+                + ". Please notify the candidate manually.",
+                "success",
+            )
 
     except HTTPException:
         conn.rollback()
@@ -4646,11 +4840,12 @@ def reject_candidate(candidate_id):
 
     return _candidate_list_redirect(active_tab)
 
-
 # --------------------------------------------------
 # SKIP CANDIDATE
 # URL: /candidates/<id>/skip (POST)
 # --------------------------------------------------
+
+
 
 @candidate_bp.route(
     "/candidates/<int:candidate_id>/skip",
@@ -4672,51 +4867,55 @@ def skip_candidate(candidate_id):
     if not skip_status:
         abort(400)
 
-    recipient = (
-        request.form.get("email_to") or ""
-    ).strip()
+    recipient = (request.form.get("email_to") or "").strip()
+    subject = (request.form.get("email_subject") or "").strip()
+    body = (request.form.get("email_body") or "").strip()
+    remarks = (request.form.get("remarks") or "").strip()
 
-    subject = (
-        request.form.get("email_subject") or ""
-    ).strip()
+    # --------------------------------------------------
+    # OPTIONAL EMAIL ATTACHMENT
+    # --------------------------------------------------
 
-    body = (
-        request.form.get("email_body") or ""
-    ).strip()
+    attachment_file = request.files.get("email_attachment")
 
-    # Required reason - Database only
-    remarks = (
-        request.form.get("remarks") or ""
-    ).strip()
+    attachment_data = None
+    attachment_filename = None
+    attachment_content_type = None
+    attachment_size = 0
+
+    allowed_extensions = {
+        "pdf",
+        "doc",
+        "docx",
+        "jpeg",
+        "jpg",
+        "png",
+    }
+
+    MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024
+
+    # --------------------------------------------------
+    # VALIDATE SKIP REASON
+    # --------------------------------------------------
 
     if not remarks:
         flash(
-            "Please enter a skip reason. "
-            "Candidate status was not changed.",
+            "Please enter a skip reason. Candidate status was not changed.",
             "error",
         )
         return _candidate_list_redirect(active_tab)
 
     if len(remarks) > 1000:
         flash(
-            "Reason cannot exceed 1000 characters. "
-            "Candidate status was not changed.",
+            "Reason cannot exceed 1000 characters. Candidate status was not changed.",
             "error",
         )
         return _candidate_list_redirect(active_tab)
 
-    if not recipient or not subject or not body:
-        flash(
-            "Email recipient, subject and message are required. "
-            "Candidate status was not changed.",
-            "error",
-        )
-        return _candidate_list_redirect(active_tab)
-
-    # ==================================================
+    # --------------------------------------------------
     # SECOND INTERVIEW SCHEDULE
-    # Required only when skipping from Interview Request.
-    # ==================================================
+    # --------------------------------------------------
+
     interview_date = None
     interview_time = None
     interviewer_name = None
@@ -4772,7 +4971,6 @@ def skip_candidate(candidate_id):
             )
             return _candidate_list_redirect(active_tab)
 
-        # Prevent past interview dates.
         today = datetime.now(TIMEZONE).date()
 
         if interview_date < today:
@@ -4787,13 +4985,16 @@ def skip_candidate(candidate_id):
     try:
         with conn.cursor() as cur:
 
+            # --------------------------------------------------
+            # LOAD AND LOCK CANDIDATE
+            # --------------------------------------------------
+
             candidate = candidate_is_accessible(
                 cur,
                 candidate_id,
                 lock=True,
             )
 
-            # Candidate must still be in this stage.
             if candidate["status"] not in config["statuses"]:
                 conn.rollback()
 
@@ -4804,14 +5005,146 @@ def skip_candidate(candidate_id):
 
                 return _candidate_list_redirect(active_tab)
 
-            # ==================================================
+            current_status = (
+                candidate.get("status") or ""
+            ).strip().lower()
+
+            # --------------------------------------------------
+            # ATTACHMENT ALLOWED ONLY:
+            # FIRST INTERVIEW -> OFFER
+            # --------------------------------------------------
+
+            is_first_interview_to_offer = (
+                active_tab == "first_interview"
+                and current_status == "first_interview"
+                and skip_status == "offer"
+            )
+
+            if attachment_file and attachment_file.filename:
+
+                # Reject attachments from every other Skip action.
+                if not is_first_interview_to_offer:
+                    conn.rollback()
+
+                    flash(
+                        "Attachment is only allowed when skipping "
+                        "from First Interview to Offer. "
+                        "Candidate status was not changed.",
+                        "error",
+                    )
+
+                    return _candidate_list_redirect(active_tab)
+
+                attachment_filename = os.path.basename(
+                    attachment_file.filename.strip()
+                )
+
+                if "." not in attachment_filename:
+                    conn.rollback()
+
+                    flash(
+                        "Invalid attachment file. "
+                        "Candidate status was not changed.",
+                        "error",
+                    )
+
+                    return _candidate_list_redirect(active_tab)
+
+                extension = (
+                    attachment_filename.rsplit(".", 1)[-1].lower()
+                )
+
+                if extension not in allowed_extensions:
+                    conn.rollback()
+
+                    flash(
+                        "Attachment only supports PDF, DOC, DOCX, "
+                        "JPEG, JPG and PNG.",
+                        "error",
+                    )
+
+                    return _candidate_list_redirect(active_tab)
+
+                if len(attachment_filename) > 255:
+                    conn.rollback()
+
+                    flash(
+                        "Attachment filename cannot exceed 255 characters.",
+                        "error",
+                    )
+
+                    return _candidate_list_redirect(active_tab)
+
+                # Read maximum 10 MB + 1 byte to detect oversized files.
+                attachment_data = attachment_file.stream.read(
+                    MAX_ATTACHMENT_SIZE + 1
+                )
+
+                attachment_size = len(attachment_data)
+
+                if attachment_size == 0:
+                    conn.rollback()
+
+                    flash(
+                        "The selected attachment is empty.",
+                        "error",
+                    )
+
+                    return _candidate_list_redirect(active_tab)
+
+                if attachment_size > MAX_ATTACHMENT_SIZE:
+                    conn.rollback()
+
+                    flash(
+                        "Attachment cannot exceed 10 MB.",
+                        "error",
+                    )
+
+                    return _candidate_list_redirect(active_tab)
+
+                attachment_content_type = (
+                    attachment_file.content_type
+                    or "application/octet-stream"
+                )
+
+            # --------------------------------------------------
+            # CHECK CANDIDATE EMAIL
+            # --------------------------------------------------
+
+            candidate_email = (
+                candidate.get("email") or ""
+            ).strip()
+
+            has_email = bool(candidate_email)
+
+            if has_email and not recipient:
+                recipient = candidate_email
+
+            if has_email and (
+                not recipient or not subject or not body
+            ):
+                conn.rollback()
+
+                flash(
+                    "Email recipient, subject and message are required. "
+                    "Candidate status was not changed.",
+                    "error",
+                )
+
+                return _candidate_list_redirect(active_tab)
+
+            # --------------------------------------------------
             # CHECK INTERVIEW TIME FOR SECOND INTERVIEW
-            # ==================================================
+            # --------------------------------------------------
+
             if active_tab == "second_interview":
-                allowed, error_message = _check_interview_decision_allowed(
-                    cur,
-                    candidate_id,
-                    active_tab,
+
+                allowed, error_message = (
+                    _check_interview_decision_allowed(
+                        cur,
+                        candidate_id,
+                        active_tab,
+                    )
                 )
 
                 if not allowed:
@@ -4819,38 +5152,10 @@ def skip_candidate(candidate_id):
                     flash(error_message, "error")
                     return _candidate_list_redirect(active_tab)
 
-            # ==================================================
-            # STEP 1: SEND SKIP EMAIL
-            # IMPORTANT: Reason is NOT included in email.
-            # ==================================================
-            try:
-                _send_candidate_decision_email(
-                    recipient,
-                    subject,
-                    body,
-                )
+            # --------------------------------------------------
+            # SAVE SECOND INTERVIEW SCHEDULE
+            # --------------------------------------------------
 
-            except Exception:
-                conn.rollback()
-
-                current_app.logger.exception(
-                    "Candidate skip email failed. "
-                    "Candidate status was not updated."
-                )
-
-                flash(
-                    "Skip email could not be sent. Candidate status "
-                    "and history were not changed. Please check "
-                    "SMTP settings and try again.",
-                    "error",
-                )
-
-                return _candidate_list_redirect(active_tab)
-
-            # ==================================================
-            # STEP 2: SAVE SECOND INTERVIEW SCHEDULE
-            # Only for Skip from Interview Request.
-            # ==================================================
             if active_tab == "interview_request":
 
                 cur.execute(
@@ -4901,12 +5206,13 @@ def skip_candidate(candidate_id):
                     ),
                 )
 
-            # ==================================================
-            # STEP 3: MOVE CANDIDATE TO SKIP DESTINATION
-            # ==================================================
+            # --------------------------------------------------
+            # UPDATE CANDIDATE STATUS
+            # --------------------------------------------------
+
             cur.execute(
                 """
-                UPDATE candidates
+                UPDATE public.candidates
                 SET status = %s,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = %s
@@ -4914,31 +5220,131 @@ def skip_candidate(candidate_id):
                 (skip_status, candidate_id),
             )
 
-            # ==================================================
-            # STEP 4: SAVE REASON IN DATABASE ONLY
-            # ==================================================
-            record_status_history(
+            # --------------------------------------------------
+            # SAVE STATUS HISTORY AND GET HISTORY ID
+            # --------------------------------------------------
+
+            history_id = record_status_history(
                 cur,
                 candidate_id,
-                candidate["status"],
+                current_status,
                 skip_status,
                 "skip",
                 remarks=remarks,
             )
 
+            if not history_id:
+                raise Exception(
+                    "Could not create candidate status history."
+                )
+
+            # --------------------------------------------------
+            # SAVE ATTACHMENT IN candidate_status_history
+            # --------------------------------------------------
+
+            if attachment_data is not None:
+
+                cur.execute(
+                    """
+                    UPDATE public.candidate_status_history
+                    SET attachment_file_name = %s,
+                        attachment_content_type = %s,
+                        attachment_file_size = %s,
+                        attachment_file_data = %s
+                    WHERE id = %s
+                      AND candidate_id = %s
+                    """,
+                    (
+                        attachment_filename,
+                        attachment_content_type,
+                        attachment_size,
+                        attachment_data,
+                        history_id,
+                        candidate_id,
+                    ),
+                )
+
+            # --------------------------------------------------
+            # SEND EMAIL WITH OPTIONAL ATTACHMENT
+            # --------------------------------------------------
+
+            if has_email:
+
+                try:
+                    email_attachment = None
+
+                    if attachment_data is not None:
+                        email_attachment = (
+                            attachment_filename,
+                            attachment_content_type,
+                            attachment_data,
+                        )
+
+                    _send_candidate_decision_email(
+                        recipient,
+                        subject,
+                        body,
+                        attachment=email_attachment,
+                    )
+
+                except Exception:
+
+                    conn.rollback()
+
+                    current_app.logger.exception(
+                        "Candidate skip email failed. "
+                        "Candidate status was not updated."
+                    )
+
+                    flash(
+                        "Skip email could not be sent. Candidate status "
+                        "and history were not changed. Please check "
+                        "SMTP settings and try again.",
+                        "error",
+                    )
+
+                    return _candidate_list_redirect(active_tab)
+
+        # --------------------------------------------------
+        # COMMIT
+        # --------------------------------------------------
+
         conn.commit()
 
+        if has_email:
+
+            if attachment_data is not None:
+                message = "Skip email sent with attachment"
+            else:
+                message = "Skip email sent"
+
+        else:
+
+            if attachment_data is not None:
+                message = (
+                    "Candidate skipped. Attachment saved in status history. "
+                    "Please notify the candidate manually"
+                )
+            else:
+                message = (
+                    "Candidate skipped. Please notify the candidate manually"
+                )
+
         if active_tab == "interview_request":
+
             flash(
-                "Skip email sent, Second Interview schedule saved "
-                "and candidate moved to "
+                message
+                + ", Second Interview schedule saved and candidate moved to "
                 + skip_status.replace("_", " ").title()
                 + ".",
                 "success",
             )
+
         else:
+
             flash(
-                "Skip email sent and candidate moved to "
+                message
+                + " and candidate moved to "
                 + skip_status.replace("_", " ").title()
                 + ".",
                 "success",
@@ -4949,6 +5355,7 @@ def skip_candidate(candidate_id):
         raise
 
     except Exception:
+
         conn.rollback()
 
         current_app.logger.exception(
@@ -4966,11 +5373,11 @@ def skip_candidate(candidate_id):
 
     return _candidate_list_redirect(active_tab)
 
+
 # --------------------------------------------------
 # CANCEL CANDIDATE FROM A PIPELINE STAGE
 # URL: /candidates/<id>/cancel (POST)
 # --------------------------------------------------
-
 
 @candidate_bp.route(
     "/candidates/<int:candidate_id>/cancel",
@@ -4989,16 +5396,30 @@ def cancel_candidate(candidate_id):
     config = PIPELINE_TABS[active_tab]
     cancel_status = config["cancel_status"]
 
-    # Candidates and Joined do not have a Cancel action.
     if not cancel_status:
         abort(400)
 
+    # Required cancellation reason.
     remarks = (
         request.form.get("remarks") or ""
-    ).strip() or None
+    ).strip()
 
-    # Map the actual Pipeline tab to the exact
-    # candidate_interviews.interview_stage value.
+    if not remarks:
+        flash(
+            "Please enter a cancellation reason. "
+            "Candidate status was not changed.",
+            "error",
+        )
+        return _candidate_list_redirect(active_tab)
+
+    if len(remarks) > 1000:
+        flash(
+            "Reason cannot exceed 1000 characters. "
+            "Candidate status was not changed.",
+            "error",
+        )
+        return _candidate_list_redirect(active_tab)
+
     schedule_stage_map = {
         "first_interview": "first_interview",
         "second_interview": "second_interview",
@@ -5011,10 +5432,6 @@ def cancel_candidate(candidate_id):
     try:
         with conn.cursor() as cur:
 
-            # -----------------------------------------
-            # 1. GET CANDIDATE AND LOCK ROW
-            # -----------------------------------------
-
             candidate = candidate_is_accessible(
                 cur,
                 candidate_id,
@@ -5023,20 +5440,15 @@ def cancel_candidate(candidate_id):
 
             if candidate["status"] not in config["statuses"]:
                 conn.rollback()
-
                 flash(
                     "Candidate could not be cancelled from this stage.",
                     "error",
                 )
-
                 return _candidate_list_redirect(active_tab)
 
             old_status = candidate["status"]
 
-            # -----------------------------------------
-            # 2. UPDATE CANDIDATE STATUS
-            # -----------------------------------------
-
+            # Update candidate status.
             cur.execute(
                 """
                 UPDATE public.candidates
@@ -5051,10 +5463,7 @@ def cancel_candidate(candidate_id):
                 ),
             )
 
-            # -----------------------------------------
-            # 3. AUTO CANCEL MATCHING INTERVIEW SCHEDULE
-            # -----------------------------------------
-
+            # Automatically cancel matching interview schedule.
             schedule_cancelled = 0
 
             current_app.logger.info(
@@ -5090,7 +5499,6 @@ def cancel_candidate(candidate_id):
                     schedule_cancelled,
                 )
 
-                # Verify the schedule status before commit
                 cur.execute(
                     """
                     SELECT
@@ -5116,10 +5524,7 @@ def cancel_candidate(candidate_id):
                     schedule_record,
                 )
 
-            # -----------------------------------------
-            # 4. RECORD CANDIDATE STATUS HISTORY
-            # -----------------------------------------
-
+            # Save cancellation reason in status history.
             record_status_history(
                 cur,
                 candidate_id,
@@ -5129,14 +5534,9 @@ def cancel_candidate(candidate_id):
                 remarks=remarks,
             )
 
-        # -----------------------------------------
-        # 5. COMMIT BOTH UPDATES
-        # -----------------------------------------
-
         conn.commit()
 
         if schedule_stage and schedule_cancelled > 0:
-
             flash(
                 "Candidate cancelled successfully. "
                 "The related interview schedule was also cancelled.",
@@ -5144,7 +5544,6 @@ def cancel_candidate(candidate_id):
             )
 
         elif schedule_stage:
-
             flash(
                 "Candidate cancelled successfully. "
                 "No scheduled interview record was found to cancel.",
@@ -5152,7 +5551,6 @@ def cancel_candidate(candidate_id):
             )
 
         else:
-
             flash(
                 "Candidate status changed to "
                 + cancel_status.replace("_", " ").title()
@@ -5165,7 +5563,6 @@ def cancel_candidate(candidate_id):
         raise
 
     except Exception:
-
         conn.rollback()
 
         current_app.logger.exception(
@@ -5183,6 +5580,7 @@ def cancel_candidate(candidate_id):
 
     return _candidate_list_redirect(active_tab)
 
+
 # --------------------------------------------------
 # MARK CANDIDATE AS RESIGNED
 # URL: /candidates/<id>/resign (POST)
@@ -5193,12 +5591,16 @@ def cancel_candidate(candidate_id):
 )
 @login_required
 def resign_candidate(candidate_id):
+    import os
+
     active_tab = (request.form.get("tab") or "joined").strip()
 
     if active_tab != "joined":
         abort(400)
 
-    # Required reason
+    # --------------------------------------------------
+    # 1. Validate required reason
+    # --------------------------------------------------
     remarks = (
         request.form.get("remarks") or ""
     ).strip()
@@ -5217,10 +5619,80 @@ def resign_candidate(candidate_id):
         )
         return _candidate_list_redirect("joined")
 
+    # --------------------------------------------------
+    # 2. Validate optional attachment
+    # --------------------------------------------------
+    attachment = request.files.get("resign_attachment")
+
+    attachment_data = None
+    attachment_filename = None
+    attachment_content_type = None
+    attachment_size = None
+
+    if attachment and attachment.filename:
+        attachment_filename = os.path.basename(
+            attachment.filename.strip()
+        )
+
+        allowed_extensions = {
+            "pdf",
+            "doc",
+            "docx",
+            "jpeg",
+            "jpg",
+            "png",
+        }
+
+        extension = (
+            attachment_filename.rsplit(".", 1)[-1].lower()
+            if "." in attachment_filename
+            else ""
+        )
+
+        if extension not in allowed_extensions:
+            flash(
+                "Attachment only supports PDF, DOC, DOCX, JPEG, JPG and PNG.",
+                "error",
+            )
+            return _candidate_list_redirect("joined")
+
+        if len(attachment_filename) > 255:
+            flash(
+                "Attachment filename cannot exceed 255 characters.",
+                "error",
+            )
+            return _candidate_list_redirect("joined")
+
+        attachment_data = attachment.read(10 * 1024 * 1024 + 1)
+
+        if not attachment_data:
+            flash(
+                "The selected attachment is empty.",
+                "error",
+            )
+            return _candidate_list_redirect("joined")
+
+        if len(attachment_data) > 10 * 1024 * 1024:
+            flash(
+                "Attachment cannot exceed 10 MB.",
+                "error",
+            )
+            return _candidate_list_redirect("joined")
+
+        attachment_size = len(attachment_data)
+
+        attachment_content_type = (
+            attachment.mimetype or "application/octet-stream"
+        )[:150]
+
     conn = get_connection()
 
     try:
         with conn.cursor() as cur:
+
+            # --------------------------------------------------
+            # 3. Check candidate access and current status
+            # --------------------------------------------------
             candidate = candidate_is_accessible(
                 cur,
                 candidate_id,
@@ -5235,6 +5707,9 @@ def resign_candidate(candidate_id):
                 )
                 return _candidate_list_redirect("joined")
 
+            # --------------------------------------------------
+            # 4. Update candidate status
+            # --------------------------------------------------
             cur.execute(
                 """
                 UPDATE candidates
@@ -5245,7 +5720,10 @@ def resign_candidate(candidate_id):
                 (candidate_id,),
             )
 
-            record_status_history(
+            # --------------------------------------------------
+            # 5. Record status history
+            # --------------------------------------------------
+            history_id = record_status_history(
                 cur,
                 candidate_id,
                 "joined",
@@ -5253,6 +5731,35 @@ def resign_candidate(candidate_id):
                 "resign",
                 remarks=remarks,
             )
+
+            # --------------------------------------------------
+            # 6. Save attachment in history record
+            # --------------------------------------------------
+            if attachment_data:
+
+                if not history_id:
+                    raise Exception(
+                        "Could not retrieve resignation history ID."
+                    )
+
+                cur.execute(
+                    """
+                    UPDATE public.candidate_status_history
+                    SET
+                        attachment_file_name = %s,
+                        attachment_content_type = %s,
+                        attachment_file_size = %s,
+                        attachment_file_data = %s
+                    WHERE id = %s
+                    """,
+                    (
+                        attachment_filename,
+                        attachment_content_type,
+                        attachment_size,
+                        attachment_data,
+                        history_id,
+                    ),
+                )
 
         conn.commit()
 
@@ -5267,9 +5774,11 @@ def resign_candidate(candidate_id):
 
     except Exception:
         conn.rollback()
+
         current_app.logger.exception(
             "Failed to mark candidate as resign"
         )
+
         flash(
             "Could not mark candidate as resign. "
             "Please check the server log.",
@@ -5280,6 +5789,28 @@ def resign_candidate(candidate_id):
         conn.close()
 
     return _candidate_list_redirect("resign")
+
+def parse_candidate_attachments(value):
+    if not value:
+        return []
+
+    try:
+        paths = json.loads(value)
+
+        if isinstance(paths, list):
+            return [
+                path for path in paths
+                if isinstance(path, str) and path.strip()
+            ]
+
+        if isinstance(paths, str) and paths.strip():
+            return [paths]
+
+    except (TypeError, ValueError):
+        # Support old records containing a single plain file path
+        return [value] if isinstance(value, str) and value.strip() else []
+
+    return []
 
 # --------------------------------------------------
 # EDIT CANDIDATE
@@ -5441,6 +5972,10 @@ def edit_candidate(candidate_id):
                 if candidate is None:
                     abort(404)
 
+                current_attachments = parse_candidate_attachments(
+                    candidate.get("other_attachment_path")
+                )
+
                 # --------------------------------------
                 # Load departments by branch
                 # --------------------------------------
@@ -5541,6 +6076,7 @@ def edit_candidate(candidate_id):
                     branches=branches,
                     positions=positions,
                     permission_denied=False,
+                    current_attachments=current_attachments,
                 )
 
             # ------------------------------------------
@@ -5556,7 +6092,7 @@ def edit_candidate(candidate_id):
 
             email = (
                 request.form.get("email") or ""
-            ).strip()
+            ).strip() or None
 
             position = (
                 request.form.get("position") or ""
@@ -5579,9 +6115,11 @@ def edit_candidate(candidate_id):
             ).strip()
 
             cv_file = request.files.get("cv_file")
-            attachment_file = request.files.get(
-                "other_attachment"
-            )
+            attachment_files = [
+                file
+                for file in request.files.getlist("other_attachment")
+                if file and file.filename
+            ]
 
             # ------------------------------------------
             # Validate submitted data
@@ -5600,10 +6138,39 @@ def edit_candidate(candidate_id):
                     "7-15 digits."
                 )
 
-            if not validate_email(email):
+            if email and not validate_email(email):
                 errors.append(
                     "Enter a valid email address."
                 )
+
+            allowed_attachment_extensions = {
+                "pdf", "doc", "docx", "jpg", "jpeg", "png"
+            }
+
+            for attachment_file in attachment_files:
+
+                filename = attachment_file.filename
+
+                if (
+                    "." not in filename
+                    or filename.rsplit(".", 1)[-1].lower()
+                    not in allowed_attachment_extensions
+                ):
+                    errors.append(
+                        "Other attachments only support PDF, DOC, DOCX, "
+                        "JPG, JPEG and PNG."
+                    )
+                    break
+
+                attachment_file.stream.seek(0, 2)
+                file_size = attachment_file.stream.tell()
+                attachment_file.stream.seek(0)
+
+                if file_size > 10 * 1024 * 1024:
+                    errors.append(
+                        "Each other attachment must not exceed 10 MB."
+                    )
+                    break
 
             if not position:
                 errors.append(
@@ -5746,8 +6313,12 @@ def edit_candidate(candidate_id):
 
             old_cv_path, old_attachment_path = existing_files
 
+            old_attachment_paths = parse_candidate_attachments(
+                old_attachment_path
+            )
+
             new_cv_path = old_cv_path
-            new_attachment_path = old_attachment_path
+            new_attachment_paths = old_attachment_paths.copy()
 
             # ------------------------------------------
             # Replace CV
@@ -5765,21 +6336,23 @@ def edit_candidate(candidate_id):
                     old_paths_to_remove.append(old_cv_path)
 
             # ------------------------------------------
-            # Replace attachment
+            # Replace multiple attachments
             # ------------------------------------------
-            if attachment_file and attachment_file.filename:
+            if attachment_files:
 
-                new_attachment_path = save_upload(
-                    attachment_file,
-                    "attachment",
-                )
+                new_attachment_paths = []
 
-                uploaded_paths.append(new_attachment_path)
+                for attachment_file in attachment_files:
 
-                if old_attachment_path:
-                    old_paths_to_remove.append(
-                        old_attachment_path
+                    attachment_path = save_upload(
+                        attachment_file,
+                        "attachment",
                     )
+
+                    new_attachment_paths.append(attachment_path)
+                    uploaded_paths.append(attachment_path)
+
+                old_paths_to_remove.extend(old_attachment_paths)
 
             # ------------------------------------------
             # Verify active department and branch
@@ -5859,6 +6432,7 @@ def edit_candidate(candidate_id):
                 old_other_attachment_path,
             ) = old_values
 
+            
             # ------------------------------------------
             # Update candidate
             # ------------------------------------------
@@ -5895,11 +6469,12 @@ def edit_candidate(candidate_id):
                     new_department_id,
                     new_branch_id,
                     new_cv_path,
-                    new_attachment_path,
+                    json.dumps(new_attachment_paths) if new_attachment_paths else None,
                     user_id,
                     candidate_id,
                 ),
             )
+            
             # ------------------------------------------
             # Build changed fields
             # ------------------------------------------
@@ -5963,11 +6538,7 @@ def edit_candidate(candidate_id):
                     "new": "uploaded",
                 }
 
-            if (
-                attachment_file
-                and attachment_file.filename
-                and new_attachment_path != old_other_attachment_path
-            ):
+            if attachment_files:
                 changed_fields["other_attachment"] = {
                     "old": "replaced",
                     "new": "uploaded",
@@ -6438,6 +7009,10 @@ def view_candidate(candidate_id):
             if candidate is None:
                 abort(404)
 
+            candidate["attachment_paths"] = parse_candidate_attachments(
+                candidate.get("other_attachment_path")
+            )
+
             # ------------------------------------------
             # FETCH INTERVIEW SCHEDULES
             # ------------------------------------------
@@ -6632,19 +7207,24 @@ def candidate_history(candidate_id):
             if permission_denied:
                 abort(403)
 
+            
             # ------------------------------------------
-            # STATUS HISTORY
+            # STATUS HISTORY + ATTACHMENT INFORMATION
             # ------------------------------------------
             cur.execute(
                 """
                 SELECT
+                    h.id,
                     h.from_status,
                     h.to_status,
                     h.action,
                     h.performed_by_name,
                     h.performed_role,
                     h.remarks,
-                    h.created_at
+                    h.created_at,
+                    h.attachment_file_name,
+                    h.attachment_content_type,
+                    h.attachment_file_size
                 FROM public.candidate_status_history h
                 WHERE h.candidate_id = %s
                 ORDER BY h.created_at DESC, h.id DESC
@@ -6653,6 +7233,7 @@ def candidate_history(candidate_id):
             )
 
             status_history = rows_as_dicts(cur)
+
 
                         # ------------------------------------------
             # EXAM RESULTS — LINK BY INTERVIEW ID
@@ -6980,6 +7561,72 @@ def candidate_history(candidate_id):
     finally:
         conn.close()
 
+
+@candidate_bp.route(
+    "/candidate-history/attachment/<int:history_id>",
+    methods=["GET"],
+)
+@login_required
+def download_candidate_history_attachment(history_id):
+
+    from io import BytesIO
+    import os
+    from flask import send_file, request
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    candidate_id,
+                    attachment_file_name,
+                    attachment_content_type,
+                    attachment_file_data
+                FROM public.candidate_status_history
+                WHERE id = %s
+                """,
+                (history_id,),
+            )
+
+            row = cur.fetchone()
+
+            if not row:
+                abort(404)
+
+            candidate_id = row[0]
+            filename = row[1]
+            content_type = row[2]
+            file_data = row[3]
+
+            if not filename or not file_data:
+                abort(404)
+
+            candidate_is_accessible(
+                cur,
+                candidate_id,
+                permission="can_view",
+            )
+
+            safe_filename = os.path.basename(filename)
+
+            # Preview mode = inline
+            preview = request.args.get("preview") == "1"
+
+            return send_file(
+                BytesIO(bytes(file_data)),
+                mimetype=(
+                    content_type
+                    or "application/octet-stream"
+                ),
+                as_attachment=not preview,
+                download_name=safe_filename,
+            )
+
+    finally:
+        conn.close()
+
 # --------------------------------------------------
 # OPEN CV / OTHER ATTACHMENT
 # URL: /candidates/<id>/file/cv
@@ -7005,6 +7652,7 @@ def candidate_file(candidate_id, file_type):
                 SELECT cv_file_path, other_attachment_path
                 FROM candidates
                 WHERE id = %s
+                  AND deleted_at IS NULL
                 """,
                 (candidate_id,),
             )
@@ -7014,11 +7662,29 @@ def candidate_file(candidate_id, file_type):
         if candidate is None:
             abort(404)
 
-        relative_path = (
-            candidate["cv_file_path"]
-            if file_type == "cv"
-            else candidate["other_attachment_path"]
-        )
+        if file_type == "cv":
+            relative_path = candidate["cv_file_path"]
+
+        else:
+            # Support both legacy single path and JSON attachment array
+            attachment_paths = parse_candidate_attachments(
+                candidate["other_attachment_path"]
+            )
+
+            attachment_index = request.args.get(
+                "attachment_index",
+                default=0,
+                type=int,
+            )
+
+            if (
+                attachment_index is None
+                or attachment_index < 0
+                or attachment_index >= len(attachment_paths)
+            ):
+                abort(404)
+
+            relative_path = attachment_paths[attachment_index]
 
         expected_folder = (
             "cv" if file_type == "cv" else "attachments"
@@ -7054,8 +7720,7 @@ def candidate_file(candidate_id, file_type):
         )
 
     finally:
-        conn.close()
-
+        conn.close() 
 
 # ==================================================
 # STAGE TIMELINE HELPERS

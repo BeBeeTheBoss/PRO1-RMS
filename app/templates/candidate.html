@@ -907,6 +907,26 @@ Manage applications and move candidates through each recruitment stage.
         margin-top: 20px;
         text-align: left;
     }
+
+    .candidates-page .manual-notification-notice {
+        display: none;
+        margin: 0 0 18px;
+        padding: 14px 16px;
+        border: 1px solid #fcd34d;
+        border-radius: 12px;
+        background: #fffbeb;
+        color: #92400e;
+        font-size: 13px;
+        line-height: 1.7;
+        text-align: left;
+    }
+
+    .candidates-page .manual-notification-notice strong {
+        display: block;
+        margin-bottom: 4px;
+        color: #78350f;
+        font-size: 13px;
+    }
     /* INTERVIEW SCHEDULE FIELDS */
 
 .candidates-page .interview-schedule-fields {
@@ -1527,9 +1547,41 @@ Manage applications and move candidates through each recruitment stage.
         padding-right: 6px;
     }
 }
-/* Resign: show only reason, hide email fields */
-#emailPreviewFields.reason-only > :not(#decisionReasonField) {
+/* Resign: show only reason and resignation attachment */
+#emailPreviewFields.reason-only > :not(#decisionReasonField):not(#resignAttachmentField) {
     display: none !important;
+}
+
+/* Resign attachment field */
+.candidates-page #resignAttachmentField {
+    display: none;
+    width: 100%;
+    margin-top: 14px;
+    text-align: left;
+}
+
+.candidates-page #resignAttachmentField label {
+    display: block;
+    margin-bottom: 8px;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.candidates-page #resignAttachmentField input[type="file"] {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #334155;
+    cursor: pointer;
+}
+
+.candidates-page #resignAttachmentField .small-note {
+    margin-top: 7px;
+    font-size: 11px;
+    color: #64748b;
 }
 </style>
 {% endblock %}
@@ -1712,7 +1764,8 @@ Manage applications and move candidates through each recruitment stage.
                                     {# ---- Resign button (only on Joined tab) ---- #}
                                     <form class="inline-form js-stage-decision" method="POST"
                                         action="{{ url_for('candidate.resign_candidate', candidate_id=candidate.id) }}"
-                                        data-decision="resign" data-candidate-name="{{ candidate.name }}">
+                                        data-decision="resign" data-candidate-name="{{ candidate.name }}"
+                                        data-email="{{ candidate.email or '' }}">
                                         <input type="hidden" name="tab" value="joined">
                                         <button type="submit" class="btn btn-skip btn-small">Resign</button>
                                     </form>
@@ -1779,40 +1832,78 @@ Manage applications and move candidates through each recruitment stage.
                                     {% endif %}
 
                                     {% if tab_config.skip_status and candidate.status in tab_config.statuses %}
+
                                         {% set skip_allowed = true %}
                                         {% set skip_title = "" %}
-                                        
-                                        {# Second Interview Stage မှာဆိုရင် Interview အချိန်ကျော်မှ Skip လုပ်ခွင့်ပြုမယ် #}
-                                        {% if active_tab == 'second_interview' %}
-                                            {% if candidate.second_interview_date and candidate.second_interview_time %}
-                                                {% if not candidate.second_interview_passed %}
+
+                                        {# First Interview and Second Interview:
+                                        Enable Skip only after scheduled interview date/time has passed #}
+
+                                        {% if active_tab in ['first_interview', 'second_interview'] %}
+
+                                            {% if active_tab == 'first_interview' %}
+
+                                                {% if candidate.first_interview_date and candidate.first_interview_time %}
+
+                                                    {% if not candidate.first_interview_passed %}
+                                                        {% set skip_allowed = false %}
+                                                        {% set skip_title = "Skip is available only after the First Interview date and time have passed." %}
+                                                    {% endif %}
+
+                                                {% else %}
                                                     {% set skip_allowed = false %}
-                                                    {% set skip_title = "Interview time not yet passed. Available after " ~ candidate.second_interview_date.strftime('%d %b %Y') ~ " " ~ candidate.second_interview_time.strftime('%I:%M %p') %}
+                                                    {% set skip_title = "No First Interview schedule found." %}
                                                 {% endif %}
-                                            {% else %}
-                                                {% set skip_allowed = false %}
-                                                {% set skip_title = "No interview schedule found" %}
+
+                                            {% elif active_tab == 'second_interview' %}
+
+                                                {% if candidate.second_interview_date and candidate.second_interview_time %}
+
+                                                    {% if not candidate.second_interview_passed %}
+                                                        {% set skip_allowed = false %}
+                                                        {% set skip_title = "Skip is available only after the Second Interview date and time have passed." %}
+                                                    {% endif %}
+
+                                                {% else %}
+                                                    {% set skip_allowed = false %}
+                                                    {% set skip_title = "No Second Interview schedule found." %}
+                                                {% endif %}
+
                                             {% endif %}
+
                                         {% endif %}
 
                                         {% if skip_allowed %}
-                                            <form class="inline-form js-stage-decision" method="POST"
+
+                                            <form class="inline-form js-stage-decision"
+                                                method="POST"
                                                 action="{{ url_for('candidate.skip_candidate', candidate_id=candidate.id) }}"
-                                                data-decision="skip" data-candidate-name="{{ candidate.name }}"
+                                                data-decision="skip"
+                                                data-candidate-name="{{ candidate.name }}"
                                                 data-email="{{ candidate.email or '' }}"
                                                 data-position="{{ candidate.position or '' }}"
                                                 data-current-stage="{{ tab_labels[active_tab] }}"
                                                 data-next-status="{{ tab_config.skip_status }}">
+
                                                 <input type="hidden" name="tab" value="{{ active_tab }}">
-                                                <button type="submit" class="btn btn-skip btn-small">Skip</button>
+
+                                                <button type="submit" class="btn btn-skip btn-small">
+                                                    Skip
+                                                </button>
                                             </form>
+
                                         {% else %}
-                                            <button type="button" class="btn btn-skip btn-small btn-disabled" title="{{ skip_title }}" disabled>
+
+                                            <button type="button"
+                                                class="btn btn-skip btn-small btn-disabled"
+                                                title="{{ skip_title }}"
+                                                disabled>
                                                 Skip
                                             </button>
-                                        {% endif %}
-                                    {% endif %}
 
+                                        {% endif %}
+
+                                    {% endif %}
                                     {% if candidate.status in tab_config.statuses %}
 
                                         {# ==================================================
@@ -1880,7 +1971,8 @@ Manage applications and move candidates through each recruitment stage.
                                     ] and candidate.status in tab_config.statuses %}
                                     <form class="inline-form js-stage-decision" method="POST"
                                         action="{{ url_for('candidate.cancel_candidate', candidate_id=candidate.id) }}"
-                                        data-decision="cancel" data-candidate-name="{{ candidate.name }}">
+                                        data-decision="cancel" data-candidate-name="{{ candidate.name }}"
+                                        data-email="{{ candidate.email or '' }}">
                                         <input type="hidden" name="tab" value="{{ active_tab }}">
                                         <button type="submit" class="btn btn-light btn-small">Cancel</button>
                                     </form>
@@ -2001,19 +2093,59 @@ Manage applications and move candidates through each recruitment stage.
 
                 <div class="email-preview-fields" id="emailPreviewFields">
 
-                    <div class="email-field">
-                        <label for="previewEmailTo">To (Recipient Email)<span class="required">*</span></label>
+                    <div class="email-fields-only" id="emailFields">
+                        <div class="email-field">
+                            <label for="previewEmailTo">To (Recipient Email)<span class="required">*</span></label>
+                            <input
+                                type="email"
+                                id="previewEmailTo"
+                                autocomplete="email"
+                                required
+                                readonly
+                                class="email-readonly"
+                            >
+                        </div>
+
+                        <div class="email-field">
+                            <label for="previewEmailSubject">Subject<span class="required">*</span></label>
+                            <input type="text" id="previewEmailSubject" maxlength="250" required>
+                        </div>
+
+                        <div class="email-field">
+                            <label for="previewEmailBody">Email Message<span class="required">*</span></label>
+                            <textarea id="previewEmailBody" rows="7" required></textarea>
+                        </div>
+
+                        <p class="small-note">
+                            Review the recipient and message before sending.
+                        </p>
+                    </div>
+                    <!-- Offer Attachment: First Interview Skip -> Offer
+                        or Second Interview Accept -> Offer only -->
+                    <div class="email-field" id="skipAttachmentField" style="display:none;">
+                        <label for="skipEmailAttachment">
+                            Offer Attachment
+                            <span class="small-note">(Optional)</span>
+                        </label>
+
                         <input
-                            type="email"
-                            id="previewEmailTo"
-                            autocomplete="email"
-                            required
-                            readonly
-                            class="email-readonly"
+                            type="file"
+                            id="skipEmailAttachment"
+                            accept=".pdf,.doc,.docx,.jpeg,.jpg,.png"
                         >
+
+                        <p class="small-note">
+                            PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
+                        </p>
+                    </div>
+                    
+                    <div class="manual-notification-notice" id="manualNotificationNotice" role="status">
+                        <strong><i class="fa-solid fa-bell"></i> Manual Notification Required</strong>
+                        This candidate does not have an email address. No email will be sent.
+                        Please notify the candidate manually after confirming this status update.
                     </div>
 
-                    <!-- INTERVIEW DATE, TIME AND INTERVIEWER -->
+                    <!-- INTERVIEW DATE, TIME AND INTERVIEWER: independent of email availability -->
                     <div class="interview-schedule-fields" id="interviewScheduleFields">
 
                         <div class="interview-schedule-title" id="interviewScheduleTitle">
@@ -2022,38 +2154,25 @@ Manage applications and move candidates through each recruitment stage.
                         </div>
 
                         <div class="schedule-row">
-
                             <div class="email-field">
                                 <label for="interviewDate">
                                     Interview Date <span class="required">*</span>
                                 </label>
-
-                                <input
-                                    type="date"
-                                    id="interviewDate"
-                                    required
-                                >
+                                <input type="date" id="interviewDate" required>
                             </div>
 
                             <div class="email-field">
                                 <label for="interviewTime">
                                     Interview Time <span class="required">*</span>
                                 </label>
-
-                                <input
-                                    type="time"
-                                    id="interviewTime"
-                                    required
-                                >
+                                <input type="time" id="interviewTime" required>
                             </div>
-
                         </div>
 
                         <div class="email-field">
                             <label for="interviewer">
                                 Interviewer <span class="required">*</span>
                             </label>
-
                             <input
                                 type="text"
                                 id="interviewer"
@@ -2062,45 +2181,41 @@ Manage applications and move candidates through each recruitment stage.
                                 required
                             >
                         </div>
-
                     </div>
 
-                    <div class="email-field">
-                        <label for="previewEmailSubject">Subject<span class="required">*</span></label>
-                        <input type="text" id="previewEmailSubject" maxlength="250" required>
-                    </div>
-
-                    <div class="email-field">
-                        <label for="previewEmailBody">Email Message<span class="required">*</span></label>
-                        <textarea id="previewEmailBody" rows="7" required></textarea>
-                    </div>
-
-                    <!-- NEW: REASON FIELD -->
-                                    <!-- RESIGN REASON - OUTSIDE EMAIL PREVIEW -->
                     <div class="email-field" id="decisionReasonField">
                         <label for="decisionReason" id="decisionReasonLabel">
-                            Reason for Resignation
-                            <span class="required-star">*</span>
+                            Reason <span class="required-star">*</span>
                         </label>
-
                         <textarea
                             id="decisionReason"
                             name="remarks"
                             rows="4"
                             maxlength="1000"
-                            placeholder="Enter reason for resignation..."
+                            placeholder="Enter reason..."
                         ></textarea>
-
                         <p class="small-note">
                             A reason is required before confirming this decision.
                         </p>
                     </div>
+                    
+                    <!-- RESIGN ATTACHMENT -->
+                    <div class="email-field" id="resignAttachmentField" style="display:none;">
+                        <label for="resignAttachment">
+                            Resignation Attachment
+                            <span class="small-note">(Optional)</span>
+                        </label>
 
-                    <p class="small-note">
-                        Review the recipient and message before sending.
-                        Cancelling will not send the email or change the candidate status.
-                    </p>
+                        <input
+                            type="file"
+                            id="resignAttachment"
+                            accept=".pdf,.doc,.docx,.jpeg,.jpg,.png"
+                        >
 
+                        <p class="small-note">
+                            PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
+                        </p>
+                    </div>
                 </div>
 
                 <div class="modal-actions">
@@ -2404,6 +2519,12 @@ Manage applications and move candidates through each recruitment stage.
     const emailPreviewFields =
         document.getElementById('emailPreviewFields');
 
+    const emailFields =
+        document.getElementById('emailFields');
+
+    const manualNotificationNotice =
+        document.getElementById('manualNotificationNotice');
+
     const previewEmailTo =
         document.getElementById('previewEmailTo');
 
@@ -2413,7 +2534,17 @@ Manage applications and move candidates through each recruitment stage.
     const previewEmailBody =
         document.getElementById('previewEmailBody');
 
+    const skipAttachmentField =
+        document.getElementById('skipAttachmentField');
 
+    const skipEmailAttachment =
+        document.getElementById('skipEmailAttachment');
+
+    const resignAttachmentField =
+        document.getElementById('resignAttachmentField');
+
+    const resignAttachment =
+        document.getElementById('resignAttachment');
     // ==================================================
     // INTERVIEW SCHEDULE REFERENCES
     // ==================================================
@@ -2729,6 +2860,46 @@ Manage applications and move candidates through each recruitment stage.
     }
 
 
+    // Show email controls only when the candidate has an email address.
+    // Interview scheduling and decision reasons remain independent.
+    function setEmailPreviewMode(hasEmail, showManualNotice) {
+
+        if (emailFields) {
+            emailFields.style.display = hasEmail ? '' : 'none';
+        }
+
+        [previewEmailTo, previewEmailSubject, previewEmailBody].forEach(function (field) {
+            if (field) {
+                field.required = !!hasEmail;
+            }
+        });
+
+        if (manualNotificationNotice) {
+            manualNotificationNotice.style.display =
+                (!hasEmail && showManualNotice) ? 'block' : 'none';
+        }
+    }
+
+
+    function showDecisionReason(label, placeholder) {
+
+        if (decisionReasonField) {
+            decisionReasonField.classList.add('visible');
+        }
+
+        if (decisionReason) {
+            decisionReason.required = true;
+            decisionReason.placeholder = placeholder || 'Enter reason...';
+        }
+
+        const reasonLabel = document.getElementById('decisionReasonLabel');
+        if (reasonLabel) {
+            reasonLabel.innerHTML =
+                (label || 'Reason') + ' <span class="required-star">*</span>';
+        }
+    }
+
+
     // ==================================================
     // RESET INTERVIEW SCHEDULE FIELDS
     // ==================================================
@@ -2815,6 +2986,22 @@ Manage applications and move candidates through each recruitment stage.
                 ? activeTabField.value
                 : '';
 
+                // Attachment is allowed ONLY for First Interview -> Offer Skip.
+            const isSkipToOffer =
+                decision === 'skip' &&
+                activeTab === 'first_interview' &&
+                (this.dataset.nextStatus || '').trim().toLowerCase() === 'offer';
+
+            // Second Interview -> Accept -> Offer
+            const isSecondInterviewAcceptToOffer =
+                decision === 'accept' &&
+                activeTab === 'second_interview' &&
+                (this.dataset.nextStatus || '').trim().toLowerCase() === 'offer';
+
+            // Attachment is allowed only for these two Offer flows.
+            const showOfferAttachment =
+                isSkipToOffer || isSecondInterviewAcceptToOffer;
+
             const interviewStage = getInterviewStage(activeTab);
 
             const scheduleStage = getScheduleStage(
@@ -2829,13 +3016,37 @@ Manage applications and move candidates through each recruitment stage.
 
 
             // Reset modal.
+            // Reset optional Skip attachment.
+            if (skipEmailAttachment) {
+                skipEmailAttachment.value = '';
+            }
+
+            if (skipAttachmentField) {
+                skipAttachmentField.style.display = 'none';
+            }
+
+            if (resignAttachment) {
+                resignAttachment.value = '';
+            }
+
+            if (resignAttachmentField) {
+                resignAttachmentField.style.display = 'none';
+            }
+
             resetDecisionModalClasses();
             resetDecisionReason();
             resetInterviewSchedule();
 
             emailPreviewFields.classList.remove('visible');
 
-            previewEmailTo.value = candidateEmail;
+            const hasCandidateEmail = !!candidateEmail.trim();
+            const isEmailDecision = ['accept', 'skip', 'reject'].includes(decision);
+            setEmailPreviewMode(
+                hasCandidateEmail && isEmailDecision,
+                isEmailDecision
+            );
+
+            previewEmailTo.value = candidateEmail.trim();
             previewEmailSubject.value = '';
             previewEmailBody.value = '';
 
@@ -2854,21 +3065,16 @@ Manage applications and move candidates through each recruitment stage.
 
                 activateEmailPreview('decision-accept');
 
-                decisionModalIcon.textContent = '✉';
+                decisionModalIcon.textContent = hasCandidateEmail ? '✉' : '🔔';
+                decisionModalEyebrow.textContent = 'ACCEPT CANDIDATE';
+                decisionModalTitle.textContent = hasCandidateEmail
+                    ? 'Review acceptance email'
+                    : 'Confirm candidate acceptance';
+                decisionModalDescription.textContent = hasCandidateEmail
+                    ? 'Review and edit the email before moving ' + candidateName + ' to ' + nextStatus + '.'
+                    : candidateName + ' has no email address. Confirm the status update and notify the candidate manually.';
 
-                decisionModalEyebrow.textContent =
-                    'ACCEPT CANDIDATE';
-
-                decisionModalTitle.textContent =
-                    'Review acceptance email';
-
-                decisionModalDescription.textContent =
-                    'Review and edit the email before moving ' +
-                    candidateName + ' to ' + nextStatus + '.';
-
-                previewEmailSubject.value =
-                    'Recruitment Update - ' + nextStatus;
-
+                previewEmailSubject.value = 'Recruitment Update - ' + nextStatus;
                 previewEmailBody.value =
                     'Dear ' + candidateName + ',\n\n' +
                     'Thank you for your interest in joining our team.\n\n' +
@@ -2879,46 +3085,38 @@ Manage applications and move candidates through each recruitment stage.
                     'with you in due course.\n\n' +
                     'Best regards,\nHR Team\nPro1 Global Home Center';
 
-                confirmDecision.textContent = 'Send & Accept';
+                confirmDecision.textContent = hasCandidateEmail
+                    ? 'Send & Accept'
+                    : 'Confirm & Accept';
 
                 emailPreviewFields.classList.add('visible');
-
-
-                // Interview schedule required for interview acceptance.
+                // Show Offer Attachment only for Second Interview -> Offer Accept.
+                if (skipAttachmentField) {
+                    skipAttachmentField.style.display =
+                        showOfferAttachment ? 'block' : 'none';
+                }
                 if (needSchedule) {
-
-                    if (
-                        !interviewScheduleFields ||
-                        !interviewDate ||
-                        !interviewTime ||
-                        !interviewer
-                    ) {
+                    if (!interviewScheduleFields || !interviewDate || !interviewTime || !interviewer) {
                         window.showCandidateToast(
                             'Interview schedule fields are missing from the page.',
                             'error'
                         );
-
                         pendingDecisionForm = null;
                         return;
                     }
 
                     interviewScheduleFields.classList.add('visible');
-
                     if (interviewScheduleTitle) {
-                        interviewScheduleTitle.textContent =
-                            scheduleStage + ' Schedule';
+                        interviewScheduleTitle.textContent = scheduleStage + ' Schedule';
                     }
 
                     interviewDate.required = true;
                     interviewTime.required = true;
                     interviewer.required = true;
-
                     interviewDate.min = getTodayDate();
-
                     updateInterviewSchedulePreview();
                 }
             }
-
 
             // ==================================================
             // SKIP
@@ -2927,17 +3125,17 @@ Manage applications and move candidates through each recruitment stage.
 
                 activateEmailPreview('decision-skip');
 
-                decisionModalIcon.textContent = '⏭';
+                decisionModalIcon.textContent = hasCandidateEmail ? '⏭' : '🔔';
 
-                decisionModalEyebrow.textContent =
-                    'SKIP STAGE';
+                decisionModalEyebrow.textContent = 'SKIP STAGE';
 
-                decisionModalTitle.textContent =
-                    'Review skip email';
+                decisionModalTitle.textContent = hasCandidateEmail
+                    ? 'Review skip email'
+                    : 'Confirm stage skip';
 
-                decisionModalDescription.textContent =
-                    'Review the email explaining the skipped stage and the stage ' +
-                    'the candidate will proceed to.';
+                decisionModalDescription.textContent = hasCandidateEmail
+                    ? 'Review the email explaining the skipped stage and the stage the candidate will proceed to.'
+                    : candidateName + ' has no email address. No email will be sent; notify the candidate manually after confirming.';
 
                 previewEmailSubject.value =
                     'Recruitment Stage Update - ' + nextStatus;
@@ -2952,16 +3150,19 @@ Manage applications and move candidates through each recruitment stage.
                     'We will keep you informed of the next steps.\n\n' +
                     'Best regards,\nHR Recruitment Team\nPro1 Global Home Center';
 
-                confirmDecision.textContent = 'Send & Skip';
+                confirmDecision.textContent = hasCandidateEmail
+                    ? 'Send & Skip'
+                    : 'Confirm & Skip';
 
                 emailPreviewFields.classList.add('visible');
 
+                // Show attachment for First Interview -> Offer Skip,
+                // regardless of whether the candidate has an email.
+                if (skipAttachmentField) {
+                    skipAttachmentField.style.display =
+                        isSkipToOffer ? 'block' : 'none';
+                }
 
-                // ==================================================
-                // IMPORTANT:
-                // Skip from Interview Request -> Second Interview Schedule
-                // Other Skip stages -> No schedule.
-                // ==================================================
                 if (needSchedule) {
 
                     if (
@@ -2989,19 +3190,17 @@ Manage applications and move candidates through each recruitment stage.
                     interviewDate.required = true;
                     interviewTime.required = true;
                     interviewer.required = true;
-
                     interviewDate.min = getTodayDate();
 
                     updateInterviewSchedulePreview();
                 }
 
-                // Skip reason remains required.
-                if (decisionReasonField) {
-                    decisionReasonField.classList.add('visible');
-                }
+                showDecisionReason(
+                    'Reason for Skip',
+                    'Enter reason for skipping this stage...'
+                );
             }
-
-
+                        
             // ==================================================
             // REJECT
             // ==================================================
@@ -3009,20 +3208,16 @@ Manage applications and move candidates through each recruitment stage.
 
                 activateEmailPreview('decision-reject');
 
-                decisionModalIcon.textContent = '✉';
+                decisionModalIcon.textContent = hasCandidateEmail ? '✉' : '🔔';
+                decisionModalEyebrow.textContent = 'REJECT CANDIDATE';
+                decisionModalTitle.textContent = hasCandidateEmail
+                    ? 'Review rejection email'
+                    : 'Confirm candidate rejection';
+                decisionModalDescription.textContent = hasCandidateEmail
+                    ? 'Review the rejection email before confirming this decision.'
+                    : candidateName + ' has no email address. No email will be sent; notify the candidate manually after confirming.';
 
-                decisionModalEyebrow.textContent =
-                    'REJECT CANDIDATE';
-
-                decisionModalTitle.textContent =
-                    'Review rejection email';
-
-                decisionModalDescription.textContent =
-                    'Review the rejection email before confirming this decision.';
-
-                previewEmailSubject.value =
-                    'Reject The Recruitment Application';
-
+                previewEmailSubject.value = 'Reject The Recruitment Application';
                 previewEmailBody.value =
                     'Dear ' + candidateName + ',\n\n' +
                     'Thank you for your interest in joining our company.\n\n' +
@@ -3033,15 +3228,13 @@ Manage applications and move candidates through each recruitment stage.
                     'your application and wish you success in your future career.\n\n' +
                     'Best regards,\nHR Recruitment Team\nPro1 Global Home Center';
 
-                confirmDecision.textContent = 'Send & Reject';
+                confirmDecision.textContent = hasCandidateEmail
+                    ? 'Send & Reject'
+                    : 'Confirm & Reject';
 
                 emailPreviewFields.classList.add('visible');
-
-                if (decisionReasonField) {
-                    decisionReasonField.classList.add('visible');
-                }
+                showDecisionReason('Reason for Rejection', 'Enter reason for rejection...');
             }
-
 
             // ==================================================
             // CANCEL
@@ -3049,70 +3242,54 @@ Manage applications and move candidates through each recruitment stage.
             else if (decision === 'cancel') {
 
                 decisionModal.classList.add('decision-cancel');
+                if (decisionModalPanel) {
+                    decisionModalPanel.classList.add('email-preview-active');
+                }
 
                 decisionModalIcon.textContent = '↩';
-
-                decisionModalEyebrow.textContent =
-                    'CANCEL CANDIDATE';
-
-                decisionModalTitle.textContent =
-                    'Cancel this candidate?';
-
+                decisionModalEyebrow.textContent = 'CANCEL CANDIDATE';
+                decisionModalTitle.textContent = 'Cancel this candidate?';
                 decisionModalDescription.textContent =
                     'You are cancelling ' + candidateName +
-                    ' from the current recruitment stage. Do you want to continue?';
+                    ' from the current recruitment stage. Please provide a reason.';
 
-                confirmDecision.textContent = 'Yes, Cancel';
+                emailPreviewFields.classList.add('visible');
+                showDecisionReason('Reason for Cancellation', 'Enter reason for cancellation...');
+                confirmDecision.textContent = 'Confirm Cancellation';
             }
-
 
             // ==================================================
             // RESIGN
             // ==================================================
             else if (decision === 'resign') {
-
                 decisionModal.classList.add('decision-resign');
 
+                if (decisionModalPanel) {
+                    decisionModalPanel.classList.add('email-preview-active');
+                }
+
                 decisionModalIcon.textContent = '🚪';
-
-                decisionModalEyebrow.textContent =
-                    'MARK AS RESIGNED';
-
-                decisionModalTitle.textContent =
-                    'Mark candidate as resign?';
+                decisionModalEyebrow.textContent = 'MARK AS RESIGNED';
+                decisionModalTitle.textContent = 'Mark candidate as resign?';
 
                 decisionModalDescription.textContent =
                     candidateName +
-                    ' will be moved from Joined to Resign. Please provide a reason.';
+                    ' will be moved from Joined to Resign. Please provide a reason and optional attachment.';
 
-                // Show reason only inside the shared scroll container.
-                if (emailPreviewFields) {
-                    emailPreviewFields.classList.add('visible', 'reason-only');
-                }
+                emailPreviewFields.classList.add('visible', 'reason-only');
 
-                if (decisionReasonField) {
-                    decisionReasonField.classList.add('visible');
-                }
+                showDecisionReason(
+                    'Reason for Resignation',
+                    'Enter reason for resignation...'
+                );
 
-                if (decisionReason) {
-                    decisionReason.required = true;
-
-                    decisionReason.placeholder =
-                        'Enter reason for resignation...';
-                }
-
-                const reasonLabel =
-                    document.getElementById('decisionReasonLabel');
-
-                if (reasonLabel) {
-                    reasonLabel.innerHTML =
-                        'Reason for Resignation <span class="required-star">*</span>';
+                if (resignAttachmentField) {
+                    resignAttachmentField.style.display = 'block';
                 }
 
                 confirmDecision.textContent = 'Yes, Mark Resign';
             }
-
-
+            
             // ==================================================
             // SHOW MODAL
             // ==================================================
@@ -3296,6 +3473,20 @@ Manage applications and move candidates through each recruitment stage.
                 ? activeTabField.value
                 : '';
 
+                // Attachment is allowed ONLY for First Interview -> Offer Skip.
+            const isSkipToOffer =
+                decision === 'skip' &&
+                activeTab === 'first_interview' &&
+                (originalForm.dataset.nextStatus || '').trim().toLowerCase() === 'offer';
+
+            const isSecondInterviewAcceptToOffer =
+                decision === 'accept' &&
+                activeTab === 'second_interview' &&
+                (originalForm.dataset.nextStatus || '').trim().toLowerCase() === 'offer';
+
+            const allowOfferAttachment =
+                isSkipToOffer || isSecondInterviewAcceptToOffer;
+
             const interviewStage = getInterviewStage(activeTab);
 
             const scheduleStage = getScheduleStage(
@@ -3308,15 +3499,18 @@ Manage applications and move candidates through each recruitment stage.
                 activeTab
             );
 
+            const candidateEmail = (originalForm.dataset.email || '').trim();
+
             const requiresEmail = [
                 'accept',
                 'skip',
                 'reject'
-            ].includes(decision);
+            ].includes(decision) && candidateEmail !== '';
 
             const requiresReason = [
                 'skip',
                 'reject',
+                'cancel',
                 'resign'
             ].includes(decision);
 
@@ -3488,11 +3682,152 @@ Manage applications and move candidates through each recruitment stage.
                 setHiddenField('email_subject', subject);
 
                 setHiddenField('email_body', body);
+
+            } else {
+                // Do not let stale email values trigger mail sending.
+                ['email_to', 'email_subject', 'email_body'].forEach(function (name) {
+                    const staleField = originalForm.querySelector(
+                        'input[type="hidden"][name="' + name + '"]'
+                    );
+                    if (staleField) staleField.remove();
+                });
             }
 
+            // ==================================================
+            // VALIDATE OPTIONAL OFFER ATTACHMENT
+            // First Interview Skip -> Offer
+            // Second Interview Accept -> Offer
+            // ==================================================
+
+            let selectedSkipAttachment = null;
+
+            if (allowOfferAttachment && skipEmailAttachment) {
+
+                selectedSkipAttachment =
+                    skipEmailAttachment.files.length
+                        ? skipEmailAttachment.files[0]
+                        : null;
+
+                // Attachment is optional.
+                if (selectedSkipAttachment) {
+
+                    const allowedExtensions = [
+                        'pdf',
+                        'doc',
+                        'docx',
+                        'jpeg',
+                        'jpg',
+                        'png'
+                    ];
+
+                    const fileName = selectedSkipAttachment.name;
+
+                    const extension = fileName.includes('.')
+                        ? fileName.split('.').pop().toLowerCase()
+                        : '';
+
+                    if (!allowedExtensions.includes(extension)) {
+
+                        window.showCandidateToast(
+                            'Attachment only supports PDF, DOC, DOCX, JPEG, JPG and PNG.',
+                            'error'
+                        );
+
+                        skipEmailAttachment.focus();
+                        return;
+                    }
+
+                    if (selectedSkipAttachment.size === 0) {
+
+                        window.showCandidateToast(
+                            'The selected attachment is empty.',
+                            'error'
+                        );
+
+                        skipEmailAttachment.focus();
+                        return;
+                    }
+
+                    if (selectedSkipAttachment.size > 10 * 1024 * 1024) {
+
+                        window.showCandidateToast(
+                            'Attachment cannot exceed 10 MB.',
+                            'error'
+                        );
+
+                        skipEmailAttachment.focus();
+                        return;
+                    }
+                }
+            }                  
 
             // ==================================================
-            // VALIDATE REASON FOR REJECT, SKIP AND RESIGN
+            // VALIDATE OPTIONAL RESIGN ATTACHMENT
+            // ==================================================
+
+            let selectedResignAttachment = null;
+
+            if (decision === 'resign' && resignAttachment) {
+
+                selectedResignAttachment =
+                    resignAttachment.files.length
+                        ? resignAttachment.files[0]
+                        : null;
+
+                if (selectedResignAttachment) {
+
+                    const allowedExtensions = [
+                        'pdf',
+                        'doc',
+                        'docx',
+                        'jpeg',
+                        'jpg',
+                        'png'
+                    ];
+
+                    const fileName = selectedResignAttachment.name;
+
+                    const extension = fileName.includes('.')
+                        ? fileName.split('.').pop().toLowerCase()
+                        : '';
+
+                    if (!allowedExtensions.includes(extension)) {
+
+                        window.showCandidateToast(
+                            'Attachment only supports PDF, DOC, DOCX, JPEG, JPG and PNG.',
+                            'error'
+                        );
+
+                        resignAttachment.focus();
+                        return;
+                    }
+
+                    if (selectedResignAttachment.size === 0) {
+
+                        window.showCandidateToast(
+                            'The selected attachment is empty.',
+                            'error'
+                        );
+
+                        resignAttachment.focus();
+                        return;
+                    }
+
+                    if (selectedResignAttachment.size > 10 * 1024 * 1024) {
+
+                        window.showCandidateToast(
+                            'Attachment cannot exceed 10 MB.',
+                            'error'
+                        );
+
+                        resignAttachment.focus();
+                        return;
+                    }
+                }
+            }
+
+            // ==================================================
+            // VALIDATE REASON FOR REJECT, SKIP, CANCEL AND RESIGN
             // ==================================================
             if (requiresReason) {
 
@@ -3505,7 +3840,9 @@ Manage applications and move candidates through each recruitment stage.
                     decisionReason.setCustomValidity(
                         decision === 'resign'
                             ? 'Please enter a reason before marking this candidate as resign.'
-                            : 'Please enter a reason before confirming.'
+                            : decision === 'cancel'
+                                ? 'Please enter a reason before cancelling this candidate.'
+                                : 'Please enter a reason before confirming.'
                     );
 
                     decisionReason.reportValidity();
@@ -3555,34 +3892,70 @@ Manage applications and move candidates through each recruitment stage.
                 return;
             }
 
+            // ==================================================
+            // APPEND OPTIONAL OFFER ATTACHMENT
+            // ==================================================
+
+            if (
+                allowOfferAttachment &&
+                selectedSkipAttachment &&
+                skipEmailAttachment
+            ) {
+
+                skipEmailAttachment.name = 'email_attachment';
+
+                originalForm.enctype = 'multipart/form-data';
+
+                originalForm.appendChild(skipEmailAttachment);
+            }                       
+            
+            // ==================================================
+            // APPEND OPTIONAL RESIGN ATTACHMENT
+            // ==================================================
+
+            if (
+                decision === 'resign' &&
+                selectedResignAttachment &&
+                resignAttachment
+            ) {
+
+                resignAttachment.name = 'resign_attachment';
+
+                originalForm.enctype = 'multipart/form-data';
+
+                originalForm.appendChild(resignAttachment);
+            }
 
             // ==================================================
             // PROCESSING MESSAGES
             // ==================================================
             const processingMessages = {
-
-                accept:
-                    'Sending acceptance email and updating candidate status...',
-
-                reject:
-                    'Sending rejection email and updating candidate status...',
-
-                skip:
-                    'Sending skip email and updating candidate status...',
-
-                cancel:
-                    'Cancelling candidate...',
-
-                resign:
-                    'Marking candidate as resigned...'
+                accept: requiresEmail
+                    ? selectedSkipAttachment && isSecondInterviewAcceptToOffer
+                        ? 'Sending offer email with attachment and updating candidate status...'
+                        : 'Sending acceptance email and updating candidate status...'
+                    : isSecondInterviewAcceptToOffer && selectedSkipAttachment
+                        ? 'Saving offer attachment and updating candidate status...'
+                        : 'Updating candidate status. Please notify the candidate manually...',
+                reject: requiresEmail
+                    ? 'Sending rejection email and updating candidate status...'
+                    : 'Updating candidate status. Please notify the candidate manually...',
+                skip: requiresEmail
+                    ? 'Sending skip email and updating candidate status...'
+                    : isSkipToOffer && selectedSkipAttachment
+                        ? 'Saving attachment and updating candidate status...'
+                        : 'Updating candidate status. Please notify the candidate manually...',
+                cancel: 'Cancelling candidate...',
+                resign: selectedResignAttachment
+                    ? 'Saving resignation attachment and updating candidate status...'
+                    : 'Marking candidate as resigned...'
             };
 
 
             // Prevent double submission + show spinner.
             setDecisionProcessing(
                 true,
-                processingMessages[decision] ||
-                'Processing your request...'
+                processingMessages[decision] || 'Processing your request...'
             );
 
 
