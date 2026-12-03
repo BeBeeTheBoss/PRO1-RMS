@@ -1752,20 +1752,11 @@
                         : 'manual-cv-file-name'
                 );
 
-                const defaultText = 'PDF, DOC, DOCX · Maximum 10 MB';
+                const defaultText = 'PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB';
 
+                // Only display selected filename.
+                // File size will be checked by the server.
                 showFileName(input, label, defaultText);
-
-                if (input.files[0] && input.files[0].size > maxBytes) {
-                    input.value = '';
-                    showFileName(input, label, defaultText);
-
-                    showStatus(
-                        'error',
-                        'CV file must not exceed 10 MB.',
-                        false
-                    );
-                }
             });
         });
 
@@ -1811,22 +1802,8 @@
                     return;
                 }
 
-                const oversizedFile = files.find(
-                    file => file.size > maxBytes
-                );
-
-                if (oversizedFile) {
-                    input.value = '';
-                    label.textContent = defaultText;
-
-                    showStatus(
-                        'error',
-                        'Each other attachment must not exceed 10 MB.',
-                        false
-                    );
-                    return;
-                }
-
+                // Do not check file size here.
+                // Keep selected files and let the server validate them.
                 label.textContent = files.length
                     ? 'Selected ' + files.length + ' file(s): ' +
                     files.map(file => file.name).join(', ')
@@ -2340,49 +2317,7 @@
                 }
             }
 
-            // CV file size validation
-            const cv = form.querySelector(
-                'input[name="cv_file"]'
-            );
-
-            if (
-                cv &&
-                cv.files.length &&
-                cv.files[0].size > maxBytes
-            ) {
-                showFieldError(
-                    cv,
-                    'CV file must not exceed 10 MB.'
-                );
-
-                if (!firstInvalid) {
-                    firstInvalid = cv;
-                }
-            }
-
-            // Other attachment size validation
-            const attachment = form.querySelector(
-                'input[name="other_attachment"]'
-            );
-
-            if (attachment && attachment.files.length) {
-
-                const oversized = Array.from(attachment.files).some(
-                    file => file.size > maxBytes
-                );
-
-                if (oversized) {
-                    showFieldError(
-                        attachment,
-                        'Each other attachment must not exceed 10 MB.'
-                    );
-
-                    if (!firstInvalid) {
-                        firstInvalid = attachment;
-                    }
-                }
-            }
-
+            
             // Branch validation
             const branch = form.querySelector(
                 'select[name="branch_id"]'
