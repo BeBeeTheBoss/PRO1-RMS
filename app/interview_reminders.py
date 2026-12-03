@@ -48,6 +48,7 @@ def format_interview_time(value):
     return str(value)
 
 
+
 def create_notification(
     cur,
     title,
@@ -66,6 +67,9 @@ def create_notification(
             interview_id
         )
         VALUES (%s, %s, %s, %s)
+
+        ON CONFLICT (interview_id, notification_type)
+        DO NOTHING
         """,
         (
             title,
