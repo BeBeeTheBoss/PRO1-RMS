@@ -438,15 +438,16 @@
 
                     <div class="ec-field">
                         <label for="email">
-                            Email address <span class="ec-required">*</span>
+                            Email address <span class="ec-muted">(Optional)</span>
                         </label>
 
-                        <input id="email"
-                               name="email"
-                               type="email"
-                               maxlength="255"
-                               required
-                               value="{{ candidate.email }}">
+                        <input
+                            id="email"
+                            name="email"
+                            type="email"
+                            maxlength="255"
+                            value="{{ candidate.email or '' }}"
+                        >
                     </div>
 
                     <div class="ec-field">
@@ -584,31 +585,56 @@
 
                     <div class="ec-field ec-full">
                         <label for="other_attachment">
-                            Replace other attachment
+                            Replace other attachments
                             <span class="ec-muted">(Optional)</span>
                         </label>
 
                         <div class="ec-file-box">
 
                             <p class="ec-hint">
-                                Current:
-
-                                {% if candidate.other_attachment_path %}
-                                <a class="ec-file-link"
-                                   href="{{ url_for('candidate.candidate_file', candidate_id=candidate.id, file_type='attachment') }}"
-                                   target="_blank"
-                                   rel="noopener">
-                                    Current attachment
-                                </a>
-                                {% else %}
-                                    No attachment uploaded
-                                {% endif %}.
+                                Current attachments:
                             </p>
-                            <input id="other_attachment"
-                                   name="other_attachment"
-                                   type="file"
-                                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
-                            <p style="font-size: 11px;">Note: To upload a new attachment, click "Choose File" above. (Maximum 10 MB)</p>
+
+                            {% if current_attachments %}
+                                <ul class="ec-hint">
+                                    {% for attachment in current_attachments %}
+                                    <li>
+                                        Attachment {{ loop.index }}
+
+                                        <a
+                                            class="ec-file-link"
+                                            href="{{ url_for(
+                                                'candidate.candidate_file',
+                                                candidate_id=candidate.id,
+                                                file_type='attachment',
+                                                attachment_index=loop.index0
+                                            ) }}"
+                                            target="_blank"
+                                            rel="noopener"
+                                        >
+                                            View file
+                                        </a>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                <p class="ec-hint">No attachment uploaded.</p>
+                            {% endif %}
+
+                            <input
+                                id="other_attachment"
+                                name="other_attachment"
+                                type="file"
+                                multiple
+                                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                            >
+
+                            <p class="ec-hint">
+                                Select multiple files if needed. Selecting new files
+                                will replace all current attachments. Leave empty
+                                to keep existing attachments. Maximum 10 MB per file.
+                            </p>
+
                         </div>
                     </div>
 

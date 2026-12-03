@@ -1065,9 +1065,10 @@
 
                             <div class="field" data-field="email">
                                 <label for="auto_email">
-                                    Email address <span class="required">*</span>
+                                    Email address <span class="small-note">(Optional)</span>
                                 </label>
-                                <input id="auto_email" name="email" type="email" maxlength="255" required
+                                <input id="auto_email" name="email" type="email"
+                                    maxlength="255"
                                     placeholder="candidate@example.com"
                                     value="{{ auto_form_data.get('email', '') if auto_form_data else '' }}">
                             </div>
@@ -1152,9 +1153,9 @@
                                 </label>
                                 <div class="file-wrap">
                                     <input id="auto_cv_file" name="cv_file" type="file" required
-                                        accept=".pdf,.doc,.docx">
+                                        accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
                                     <p class="hint" id="auto-cv-file-name">
-                                        PDF, DOC, DOCX · Maximum 10 MB
+                                        PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
                                     </p>
                                 </div>
                             </div>
@@ -1179,13 +1180,16 @@
                             <div class="field full" data-field="other_attachment">
                                 <label for="auto_other_attachment">
                                     Other attachment
-                                    <span class="small-note">(Optional)</span>
+                                    <span class="small-note">(Optional · Multiple files)</span>
                                 </label>
                                 <div class="file-wrap">
-                                    <input id="auto_other_attachment" name="other_attachment" type="file"
-                                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                                    <input id="auto_other_attachment"
+                                        name="other_attachment"
+                                        type="file"
+                                        multiple
+                                        accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
                                     <p class="hint" id="auto-attachment-file-name">
-                                        Certificates, recommendation letters or other documents · Maximum 10 MB
+                                        PDF, DOC, DOCX, JPEG, JPG, PNG · Multiple files · Maximum 10 MB each
                                     </p>
                                 </div>
                             </div>
@@ -1247,9 +1251,10 @@
 
                             <div class="field">
                                 <label for="manual_email">
-                                    Email address <span class="required">*</span>
+                                    Email address <span class="small-note">(Optional)</span>
                                 </label>
-                                <input id="manual_email" name="email" type="email" maxlength="255" required
+                                <input id="manual_email" name="email" type="email"
+                                    maxlength="255"
                                     placeholder="candidate@example.com"
                                     value="{{ manual_form_data.get('email', '') if manual_form_data else '' }}">
                             </div>
@@ -1332,9 +1337,9 @@
                                 </label>
                                 <div class="file-wrap">
                                     <input id="manual_cv_file" name="cv_file" type="file" required
-                                        accept=".pdf,.doc,.docx">
+                                        accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
                                     <p class="hint" id="manual-cv-file-name">
-                                        PDF, DOC, DOCX · Maximum 10 MB
+                                        PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
                                     </p>
                                 </div>
                             </div>
@@ -1359,13 +1364,16 @@
                             <div class="field full">
                                 <label for="manual_other_attachment">
                                     Other attachment
-                                    <span class="small-note">(Optional)</span>
+                                    <span class="small-note">(Optional · Multiple files)</span>
                                 </label>
                                 <div class="file-wrap">
-                                    <input id="manual_other_attachment" name="other_attachment" type="file"
-                                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                                    <input id="manual_other_attachment"
+                                        name="other_attachment"
+                                        type="file"
+                                        multiple
+                                        accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
                                     <p class="hint" id="manual-attachment-file-name">
-                                        Certificates, recommendation letters or other documents · Maximum 10 MB
+                                        PDF, DOC, DOCX, JPEG, JPG, PNG · Multiple files · Maximum 10 MB each
                                     </p>
                                 </div>
                             </div>
@@ -1768,7 +1776,9 @@
         document.querySelectorAll(
             '#auto_other_attachment, #manual_other_attachment'
         ).forEach(input => {
+
             input.addEventListener('change', () => {
+
                 const label = document.getElementById(
                     input.id === 'auto_other_attachment'
                         ? 'auto-attachment-file-name'
@@ -1776,20 +1786,51 @@
                 );
 
                 const defaultText =
-                    'Certificates, recommendation letters or other documents · Maximum 10 MB';
+                    'PDF, DOC, DOCX, JPEG, JPG, PNG · Multiple files · Maximum 10 MB each';
 
-                showFileName(input, label, defaultText);
+                const allowedExtensions = [
+                    'pdf', 'doc', 'docx', 'jpeg', 'jpg', 'png'
+                ];
 
-                if (input.files[0] && input.files[0].size > maxBytes) {
+                const files = Array.from(input.files);
+
+                const invalidFile = files.find(file => {
+                    const extension = file.name.split('.').pop().toLowerCase();
+                    return !allowedExtensions.includes(extension);
+                });
+
+                if (invalidFile) {
                     input.value = '';
-                    showFileName(input, label, defaultText);
+                    label.textContent = defaultText;
 
                     showStatus(
                         'error',
-                        'Other attachment must not exceed 10 MB.',
+                        'Only PDF, DOC, DOCX, JPEG, JPG and PNG files are allowed.',
                         false
                     );
+                    return;
                 }
+
+                const oversizedFile = files.find(
+                    file => file.size > maxBytes
+                );
+
+                if (oversizedFile) {
+                    input.value = '';
+                    label.textContent = defaultText;
+
+                    showStatus(
+                        'error',
+                        'Each other attachment must not exceed 10 MB.',
+                        false
+                    );
+                    return;
+                }
+
+                label.textContent = files.length
+                    ? 'Selected ' + files.length + ' file(s): ' +
+                    files.map(file => file.name).join(', ')
+                    : defaultText;
             });
         });
 
@@ -2324,18 +2365,21 @@
                 'input[name="other_attachment"]'
             );
 
-            if (
-                attachment &&
-                attachment.files.length &&
-                attachment.files[0].size > maxBytes
-            ) {
-                showFieldError(
-                    attachment,
-                    'Other attachment must not exceed 10 MB.'
+            if (attachment && attachment.files.length) {
+
+                const oversized = Array.from(attachment.files).some(
+                    file => file.size > maxBytes
                 );
 
-                if (!firstInvalid) {
-                    firstInvalid = attachment;
+                if (oversized) {
+                    showFieldError(
+                        attachment,
+                        'Each other attachment must not exceed 10 MB.'
+                    );
+
+                    if (!firstInvalid) {
+                        firstInvalid = attachment;
+                    }
                 }
             }
 
