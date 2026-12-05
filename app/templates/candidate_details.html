@@ -5,11 +5,15 @@ endblock %} {% block extra_css %}
 <style>
   :root {
     --primary: #4f46e5;
+    --primary-dark: #4338ca;
+    --primary-soft: #eef2ff;
     --bg: #f5f7fb;
     --text: #172033;
     --muted: #788399;
     --border: #e6eaf2;
     --white: #fff;
+    --success: #10b981;
+    --danger: #dc2626;
   }
 
   .profile-page {
@@ -42,42 +46,88 @@ endblock %} {% block extra_css %}
     text-decoration: underline;
   }
 
+  /* =========================================================
+     HERO
+     ========================================================= */
   .profile-page .hero {
-    background: linear-gradient(120deg, #3730a3, #6366f1);
-    border-radius: 20px;
-    padding: 30px;
+    position: relative;
+    background: linear-gradient(135deg, #3730a3 0%, #4f46e5 50%, #6366f1 100%);
+    border-radius: 22px;
+    padding: 32px;
     color: white;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 22px;
     margin-bottom: 24px;
+    overflow: hidden;
+    box-shadow: 0 20px 45px rgba(79, 70, 229, 0.22);
+  }
+
+  .profile-page .hero::before {
+    content: "";
+    position: absolute;
+    top: -50%;
+    right: -10%;
+    width: 380px;
+    height: 380px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.12), transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .profile-page .hero::after {
+    content: "";
+    position: absolute;
+    bottom: -60%;
+    left: -5%;
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.08), transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
   }
 
   .profile-page .hero-main {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 22px;
     min-width: 0;
   }
 
   .profile-page .avatar {
-    width: 76px;
-    height: 76px;
-    border-radius: 22px;
+    width: 84px;
+    height: 84px;
+    border-radius: 24px;
     display: grid;
     place-items: center;
     background: rgba(255, 255, 255, 0.18);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    font-size: 29px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    font-size: 32px;
     font-weight: 800;
     flex-shrink: 0;
+    backdrop-filter: blur(10px);
+  }
+
+  .profile-page .avatar-img {
+    width: 84px;
+    height: 84px;
+    border-radius: 24px;
+    object-fit: cover;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.18);
+    flex-shrink: 0;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   }
 
   .profile-page h1 {
     font-size: 28px;
-    margin: 0 0 8px;
+    margin: 0 0 6px;
     color: inherit;
+    font-weight: 800;
+    letter-spacing: -0.5px;
   }
 
   .profile-page h2 {
@@ -87,14 +137,44 @@ endblock %} {% block extra_css %}
 
   .profile-page .hero-meta {
     color: #e0e7ff;
-    margin-top: 6px;
+    margin-top: 4px;
     overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+
+  .profile-page .hero-contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 8px;
+    color: #e0e7ff;
+    font-size: 12.5px;
+  }
+
+  .profile-page .hero-contact span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .profile-page .hero-contact i {
+    opacity: 0.85;
+    font-size: 11px;
+  }
+
+  .profile-page .hero-right {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
   }
 
   .profile-page .status {
     display: inline-flex;
     border-radius: 30px;
-    padding: 8px 12px;
+    padding: 8px 14px;
     background: #eef2ff;
     color: #4338ca;
     font-size: 12px;
@@ -104,27 +184,63 @@ endblock %} {% block extra_css %}
 
   .profile-page .hero .status {
     color: white;
-    background: rgba(255, 255, 255, 0.18);
-    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    backdrop-filter: blur(10px);
+    font-size: 12.5px;
   }
 
+  .profile-page .hero-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .profile-page .hero-actions .btn {
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #fff;
+    padding: 8px 14px;
+    font-size: 12.5px;
+    backdrop-filter: blur(10px);
+  }
+
+  .profile-page .hero-actions .btn:hover {
+    background: rgba(255, 255, 255, 0.28);
+    color: #fff;
+  }
+
+  /* =========================================================
+     LAYOUT
+     ========================================================= */
   .profile-page .grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(270px, 1fr);
+    grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
     gap: 24px;
+    align-items: start;
   }
 
+  /* =========================================================
+     CARD
+     ========================================================= */
   .profile-page .card {
     background: var(--white);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: 18px;
     margin-bottom: 24px;
     overflow: hidden;
+    box-shadow: 0 2px 8px rgba(23, 32, 51, 0.03);
+    transition: box-shadow 0.2s ease;
+  }
+
+  .profile-page .card:hover {
+    box-shadow: 0 6px 20px rgba(23, 32, 51, 0.06);
   }
 
   .profile-page .card-head {
-    padding: 21px 24px;
+    padding: 22px 26px;
     border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #fff, #fafbff);
   }
 
   .profile-page .card-head p {
@@ -132,19 +248,109 @@ endblock %} {% block extra_css %}
   }
 
   .profile-page .card-body {
-    padding: 24px;
+    padding: 26px;
   }
 
+  /* =========================================================
+     TABS NAVIGATION
+     ========================================================= */
+  .profile-page .tabs-nav {
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    margin-bottom: 20px;
+    background: #f4f5fb;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .profile-page .tabs-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .profile-page .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font: 750 13px Inter, "Segoe UI", Arial, sans-serif;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .profile-page .tab-btn i {
+    font-size: 13px;
+    opacity: 0.7;
+  }
+
+  .profile-page .tab-btn:hover {
+    background: #fff;
+    color: var(--primary-dark);
+  }
+
+  .profile-page .tab-btn.active {
+    background: #fff;
+    color: var(--primary-dark);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.14);
+  }
+
+  .profile-page .tab-btn.active i {
+    opacity: 1;
+  }
+
+  /* =========================================================
+     TAB PANELS
+     ========================================================= */
+  .profile-page .tab-panel {
+    display: none;
+    animation: tabFadeIn 0.28s ease;
+  }
+
+  .profile-page .tab-panel.active {
+    display: block;
+  }
+
+  @keyframes tabFadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* =========================================================
+     INFO GRID
+     ========================================================= */
   .profile-page .info-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 25px 20px;
+    gap: 22px 24px;
+  }
+
+  .profile-page .info-item {
+    min-width: 0;
   }
 
   .profile-page .label {
     color: var(--muted);
-    font-size: 12px;
+    font-size: 11.5px;
     margin-bottom: 8px;
+    font-weight: 600;
+    letter-spacing: 0.1px;
   }
 
   .profile-page .value {
@@ -152,12 +358,70 @@ endblock %} {% block extra_css %}
     font-weight: 650;
     overflow-wrap: anywhere;
     line-height: 1.6;
+    color: var(--text);
+  }
+
+  .profile-page .value.pre-line {
+    white-space: pre-line;
+  }
+
+  .profile-page .value-muted {
+    color: #a0aab8;
+    font-weight: 500;
+    font-style: italic;
   }
 
   .profile-page .full {
     grid-column: 1 / -1;
   }
 
+  /* =========================================================
+     SECTION SUBHEADER (inside tab panel)
+     ========================================================= */
+  .profile-page .sub-section {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed #eef0f5;
+  }
+
+  .profile-page .sub-section:not(:first-child) {
+    margin-top: 26px;
+  }
+
+  .profile-page .sub-section-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 8px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-size: 12px;
+  }
+
+  .profile-page .sub-section-title {
+    margin: 0;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+  }
+
+  .profile-page .sub-section-subtitle {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* =========================================================
+     DOCUMENTS
+     ========================================================= */
   .profile-page .document {
     display: flex;
     align-items: center;
@@ -167,6 +431,11 @@ endblock %} {% block extra_css %}
     border-radius: 12px;
     margin-top: 14px;
     flex-wrap: wrap;
+    transition: border-color 0.2s ease;
+  }
+
+  .profile-page .document:hover {
+    border-color: #c7d2fe;
   }
 
   .profile-page .file-icon {
@@ -175,7 +444,7 @@ endblock %} {% block extra_css %}
     width: 44px;
     height: 48px;
     border-radius: 10px;
-    background: #eef2ff;
+    background: var(--primary-soft);
     color: var(--primary);
     font-weight: 800;
     flex-shrink: 0;
@@ -198,6 +467,9 @@ endblock %} {% block extra_css %}
     margin-top: 5px;
   }
 
+  /* =========================================================
+     BUTTONS
+     ========================================================= */
   .profile-page .btn {
     display: inline-flex;
     justify-content: center;
@@ -211,12 +483,17 @@ endblock %} {% block extra_css %}
     white-space: nowrap;
     cursor: pointer;
     border: 0;
+    transition: all 0.18s ease;
+    font-size: 13px;
+    gap: 6px;
   }
 
   .profile-page .btn:hover {
     color: white;
     background: #4338ca;
     text-decoration: none;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
   }
 
   .profile-page .btn-light {
@@ -227,22 +504,23 @@ endblock %} {% block extra_css %}
   .profile-page .btn-light:hover {
     color: #344054;
     background: #e7eaf3;
+    box-shadow: 0 4px 12px rgba(23, 32, 51, 0.08);
   }
-  
+
   .profile-page .btn-danger {
     background: #dc2626;
     color: white;
   }
-  
+
   .profile-page .btn-danger:hover {
     background: #b91c1c;
   }
-  
+
   .profile-page .btn-skip {
     background: #d97706;
     color: white;
   }
-  
+
   .profile-page .btn-skip:hover {
     background: #b45309;
   }
@@ -253,12 +531,17 @@ endblock %} {% block extra_css %}
     pointer-events: none;
   }
 
+  /* =========================================================
+     BACK ROW
+     ========================================================= */
   .profile-page .back-row {
     display: flex;
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    margin-top: 5px;
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
   }
 
   .profile-page .muted {
@@ -266,8 +549,45 @@ endblock %} {% block extra_css %}
   }
 
   /* =========================================================
-       WORKFLOW ACTIONS PANEL
-       ========================================================= */
+     SIDEBAR STATUS ITEMS
+     ========================================================= */
+  .profile-page .side-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #f0f2f7;
+  }
+
+  .profile-page .side-item:last-child {
+    border-bottom: 0;
+  }
+
+  .profile-page .side-item .label {
+    margin-bottom: 0;
+  }
+
+  .profile-page .side-item .value {
+    text-align: right;
+    font-size: 13px;
+  }
+
+  .profile-page .side-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 11px;
+    border-radius: 20px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-size: 11px;
+    font-weight: 750;
+    white-space: nowrap;
+  }
+
+  /* =========================================================
+     WORKFLOW ACTIONS PANEL
+     ========================================================= */
   .profile-page .workflow-actions {
     display: flex;
     flex-wrap: wrap;
@@ -283,8 +603,8 @@ endblock %} {% block extra_css %}
   }
 
   /* =========================================================
-       CV PREVIEW
-       ========================================================= */
+     CV PREVIEW
+     ========================================================= */
   .profile-page .cv-preview-card {
     margin-top: 20px;
     border: 1px solid var(--border);
@@ -432,13 +752,15 @@ endblock %} {% block extra_css %}
   }
 
   /* =========================================================
-       RESPONSIVE
-       ========================================================= */
-  @media (max-width: 760px) {
+     RESPONSIVE
+     ========================================================= */
+  @media (max-width: 900px) {
     .profile-page .grid {
       grid-template-columns: 1fr;
     }
+  }
 
+  @media (max-width: 760px) {
     .profile-page main {
       padding: 24px 16px;
     }
@@ -447,6 +769,28 @@ endblock %} {% block extra_css %}
       align-items: flex-start;
       flex-direction: column;
       padding: 24px;
+    }
+
+    .profile-page .hero-right {
+      align-items: flex-start;
+      width: 100%;
+    }
+
+    .profile-page .tab-btn {
+      padding: 10px 14px;
+      font-size: 12px;
+    }
+
+    .profile-page .tab-btn span {
+      display: none;
+    }
+
+    .profile-page .tab-btn i {
+      font-size: 14px;
+    }
+
+    .profile-page .info-grid {
+      gap: 18px;
     }
   }
 
@@ -521,8 +865,16 @@ endblock %} {% block extra_css %}
     .profile-page .pdf-preview-pages {
       padding: 8px 5px 16px;
     }
+
+    .profile-page .card-body {
+      padding: 20px;
+    }
+
+    .profile-page .card-head {
+      padding: 18px 20px;
+    }
   }
-  
+
   /* =========================================================
    PERMISSION DENIED MODAL
    ========================================================= */
@@ -586,6 +938,7 @@ endblock %} {% block extra_css %}
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
+    transition: background 0.2s ease;
   }
 
   .permission-modal-content .permission-ok-btn:hover {
@@ -625,335 +978,501 @@ endblock %} {% block extra_css %}
 <div class="profile-page">
   <main>
 
+    <!-- =========================================================
+         HERO
+         ========================================================= -->
     <section class="hero">
       <div class="hero-main">
+        {% if candidate.profile_image_path %}
+        <img
+          class="avatar-img"
+          src="{{ url_for('candidate.candidate_file', candidate_id=candidate.id, file_type='profile_image') }}"
+          alt="{{ candidate.name }}"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"
+        >
+        <div class="avatar" style="display:none;">{{ candidate.name[:1]|upper }}</div>
+        {% else %}
         <div class="avatar">{{ candidate.name[:1]|upper }}</div>
+        {% endif %}
 
         <div>
           <h1>{{ candidate.name }}</h1>
 
           <div class="hero-meta">
-            Candidate {{ candidate.id }} · {{ candidate.department_name }} {%
-            if candidate.branch_name %} · {{ candidate.branch_name }} {% endif
-            %}
+            Candidate {{ candidate.id }} · {{ candidate.position or 'No position' }}
+            {% if candidate.department_name %} · {{ candidate.department_name }}{% endif %}
+            {% if candidate.branch_name %} · {{ candidate.branch_name }}{% endif %}
           </div>
 
-          <div class="hero-meta">{{ candidate.email or 'Not provided' }}</div>
+          <div class="hero-contact">
+            {% if candidate.phone %}
+            <span><i class="fa-solid fa-phone"></i> {{ candidate.phone }}</span>
+            {% endif %}
+            {% if candidate.email %}
+            <span><i class="fa-solid fa-envelope"></i> {{ candidate.email }}</span>
+            {% endif %}
+            {% if candidate.channel %}
+            <span><i class="fa-solid fa-tag"></i> {{ candidate.channel }}</span>
+            {% endif %}
+          </div>
         </div>
       </div>
 
-      <span class="status">
-        {{ candidate.status|replace('_', ' ')|title }}
-      </span>
+      <div class="hero-right">
+        <span class="status">
+          {{ candidate.status|replace('_', ' ')|title }}
+        </span>
+      </div>
     </section>
 
+    <!-- =========================================================
+         MAIN GRID
+         ========================================================= -->
     <div class="grid">
+
+      <!-- =========================================================
+           LEFT: Tabbed Info
+           ========================================================= -->
       <div>
-        <!-- =====================================================
-                     PERSONAL INFORMATION
-                     ===================================================== -->
+
+        <!-- TAB NAVIGATION -->
+        <div class="tabs-nav" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="basic" role="tab">
+            <i class="fa-solid fa-user"></i>
+            <span>Basic Info</span>
+          </button>
+
+          <button type="button" class="tab-btn" data-tab="career" role="tab">
+            <i class="fa-solid fa-briefcase"></i>
+            <span>Job &amp; Career</span>
+          </button>
+
+          <button type="button" class="tab-btn" data-tab="documents" role="tab">
+            <i class="fa-solid fa-folder-open"></i>
+            <span>Documents</span>
+          </button>
+
+          <button type="button" class="tab-btn" data-tab="additional" role="tab">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>Additional</span>
+          </button>
+        </div>
 
         <section class="card">
-          <div class="card-head">
-            <h2>Personal Information</h2>
-            <p class="muted">Candidate contact and identification details.</p>
-          </div>
-
           <div class="card-body">
-            <div class="info-grid">
-              <div>
-                <div class="label">Full Name</div>
-                <div class="value">{{ candidate.name }}</div>
-              </div>
 
-              <div>
-                <div class="label">Phone Number</div>
-                <div class="value">{{ candidate.phone }}</div>
-              </div>
+            <!-- ============================================
+                 TAB 1: BASIC INFO
+                 (Basic Information + Personal Information)
+                 ============================================ -->
+            <div class="tab-panel active" data-panel="basic">
 
-              <div>
-                <div class="label">Email Address</div>
-                <div class="value">{{ candidate.email or 'Not provided' }}</div>
-              </div>
-
-              <div>
-                <div class="label">NRC Number</div>
-                <div class="value">{{ candidate.nrc or 'Not provided' }}</div>
-              </div>
-
-              <div class="full">
-                <div class="label">Address</div>
-
-                <div class="value">{{ candidate.address }}</div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- =====================================================
-                     CANDIDATE DOCUMENTS
-                     ===================================================== -->
-
-        <section class="card">
-          <div class="card-head">
-            <h2>Candidate Documents</h2>
-
-            <p class="muted">
-              Preview the candidate's CV and access supporting documents.
-            </p>
-          </div>
-
-          <div class="card-body">
-            <!-- =================================================
-                             CV DOCUMENT
-                             ================================================= -->
-
-            {% if candidate.cv_file_path %}
-
-            <div class="document">
-              <div class="file-icon">CV</div>
-
-              <div class="document-info">
-                <div class="document-name">Candidate CV / Resume</div>
-
-              </div>
-
-              <div class="cv-preview-actions">
-                <a
-                  class="btn"
-                  href="{{ url_for(
-                                        'candidate.candidate_file',
-                                        candidate_id=candidate.id,
-                                        file_type='cv'
-                                    ) }}"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Open Full Size ↗
-                </a>
-              </div>
-            </div>
-
-            <!-- =================================================
-                             CV PREVIEW
-                             ================================================= -->
-
-            <div class="cv-preview-card">
-              <div class="cv-preview-header">
+              <div class="sub-section" style="margin-top: 0;">
+                <span class="sub-section-icon">
+                  <i class="fa-solid fa-id-badge"></i>
+                </span>
                 <div>
-                  <div class="cv-preview-title">CV Preview</div>
-
-                  <div class="cv-preview-subtitle">
-                    View the uploaded resume without leaving this page.
-                  </div>
+                  <h3 class="sub-section-title">Identity &amp; Personal Details</h3>
+                  <p class="sub-section-subtitle">Name, family and personal information.</p>
                 </div>
-
-                <a
-                  class="btn btn-light"
-                  href="{{ url_for(
-                                        'candidate.candidate_file',
-                                        candidate_id=candidate.id,
-                                        file_type='cv'
-                                    ) }}"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Open in New Tab ↗
-                </a>
               </div>
 
-              <!-- =================================================
-                                 PDF.JS CONTAINER
-                                 ================================================= -->
-
-              <div class="cv-preview-container" id="cv-preview-container">
-                <!-- Loading -->
-                <div id="cv-preview-loading" class="cv-preview-loading">
-                  <div class="cv-preview-spinner"></div>
-
-                  <div>Loading CV preview...</div>
+              <div class="info-grid">
+                <div class="info-item">
+                  <div class="label">Full Name</div>
+                  <div class="value">{{ candidate.name }}</div>
                 </div>
 
-                <!--
-                                    PDF pages will be rendered here
-                                    by PDF.js.
-                                -->
-                <div id="pdf-preview-pages" class="pdf-preview-pages"></div>
-
-                <!-- Error / Fallback -->
-                <div id="cv-preview-error" class="cv-preview-error">
-                  <div class="cv-preview-error-icon">📄</div>
-
-                  <div class="cv-preview-error-title">
-                    Preview not available
+                <div class="info-item">
+                  <div class="label">Father's Name (အဖအမည်)</div>
+                  <div class="value {% if not candidate.father_name %}value-muted{% endif %}">
+                    {{ candidate.father_name or 'Not provided' }}
                   </div>
+                </div>
 
-                  <p class="cv-preview-error-text">
-                    This CV could not be displayed inside the page. You can open
-                    the original CV in a new tab instead.
-                  </p>
+                <div class="info-item">
+                  <div class="label">NRC Number</div>
+                  <div class="value {% if not candidate.nrc %}value-muted{% endif %}">
+                    {{ candidate.nrc or 'Not provided' }}
+                  </div>
+                </div>
 
+                <div class="info-item">
+                  <div class="label">Date of Birth (မွေးသက္ကရာဇ်)</div>
+                  <div class="value {% if not candidate.date_of_birth %}value-muted{% endif %}">
+                    {{ candidate.date_of_birth.strftime('%d %B %Y') if candidate.date_of_birth else 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item">
+                  <div class="label">Phone Number</div>
+                  <div class="value">{{ candidate.phone }}</div>
+                </div>
+
+                <div class="info-item">
+                  <div class="label">Email Address</div>
+                  <div class="value {% if not candidate.email %}value-muted{% endif %}">
+                    {{ candidate.email or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item">
+                  <div class="label">Marital Status (အိမ်ထောင်ရှိ/မရှိ)</div>
+                  <div class="value {% if not candidate.marital_status %}value-muted{% endif %}">
+                    {{ candidate.marital_status or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item">
+                  <div class="label">Religion (ကိုးကွယ်သည့်ဘာသာ)</div>
+                  <div class="value {% if not candidate.religion %}value-muted{% endif %}">
+                    {{ candidate.religion or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item">
+                  <div class="label">Ethnicity (လူမျိုး)</div>
+                  <div class="value {% if not candidate.ethnicity %}value-muted{% endif %}">
+                    {{ candidate.ethnicity or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item">
+                  <div class="label">Height / Weight (အရပ် / အလေးချိန်)</div>
+                  <div class="value {% if not candidate.height_weight %}value-muted{% endif %}">
+                    {{ candidate.height_weight or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item full">
+                  <div class="label">Address</div>
+                  <div class="value pre-line {% if not candidate.address %}value-muted{% endif %}">
+                    {{ candidate.address or 'Not provided' }}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ============================================
+                 TAB 2: JOB & CAREER
+                 (Job Information + Education & Experience)
+                 ============================================ -->
+            <div class="tab-panel" data-panel="career">
+
+              <div class="sub-section" style="margin-top: 0;">
+                <span class="sub-section-icon">
+                  <i class="fa-solid fa-building"></i>
+                </span>
+                <div>
+                  <h3 class="sub-section-title">Job Position</h3>
+                  <p class="sub-section-subtitle">Current role and organizational placement.</p>
+                </div>
+              </div>
+
+              <div class="info-grid">
+                <div class="info-item">
+                  <div class="label">Position</div>
+                  <div class="value {% if not candidate.position %}value-muted{% endif %}">
+                    {{ candidate.position or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item">
+                  <div class="label">Department</div>
+                  <div class="value {% if not candidate.department_name %}value-muted{% endif %}">
+                    {{ candidate.department_name or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item">
+                  <div class="label">Branch</div>
+                  <div class="value {% if not candidate.branch_name %}value-muted{% endif %}">
+                    {{ candidate.branch_name or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item">
+                  <div class="label">Expected Salary</div>
+                  <div class="value {% if not candidate.expected_salary %}value-muted{% endif %}">
+                    {{ candidate.expected_salary or 'Not provided' }}
+                  </div>
+                </div>
+              </div>
+
+              <div class="sub-section">
+                <span class="sub-section-icon">
+                  <i class="fa-solid fa-graduation-cap"></i>
+                </span>
+                <div>
+                  <h3 class="sub-section-title">Education &amp; Experience</h3>
+                  <p class="sub-section-subtitle">Qualifications, work history and training.</p>
+                </div>
+              </div>
+
+              <div class="info-grid">
+                <div class="info-item full">
+                  <div class="label">Education (ပညာအရည်အချင်း)</div>
+                  <div class="value {% if not candidate.education %}value-muted{% endif %}">
+                    {{ candidate.education or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item full">
+                  <div class="label">Work Experience</div>
+                  <div class="value pre-line {% if not candidate.work_experience %}value-muted{% endif %}">
+                    {{ candidate.work_experience or 'Not provided' }}
+                  </div>
+                </div>
+
+                <div class="info-item full">
+                  <div class="label">Other Trainings (အခြားတက်ရောက်သည့်သင်တန်း)</div>
+                  <div class="value pre-line {% if not candidate.other_trainings %}value-muted{% endif %}">
+                    {{ candidate.other_trainings or 'Not provided' }}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ============================================
+                 TAB 3: DOCUMENTS
+                 ============================================ -->
+            <div class="tab-panel" data-panel="documents">
+
+              <div class="sub-section" style="margin-top: 0;">
+                <span class="sub-section-icon">
+                  <i class="fa-solid fa-folder-open"></i>
+                </span>
+                <div>
+                  <h3 class="sub-section-title">CV &amp; Attachments</h3>
+                  <p class="sub-section-subtitle">Preview the CV and access supporting documents.</p>
+                </div>
+              </div>
+
+              {% if candidate.cv_file_path %}
+
+              <div class="document" style="margin-top: 0;">
+                <div class="file-icon">CV</div>
+
+                <div class="document-info">
+                  <div class="document-name">Candidate CV / Resume</div>
+                </div>
+
+                <div class="cv-preview-actions">
                   <a
                     class="btn"
                     href="{{ url_for(
-                                            'candidate.candidate_file',
-                                            candidate_id=candidate.id,
-                                            file_type='cv'
-                                        ) }}"
+                        'candidate.candidate_file',
+                        candidate_id=candidate.id,
+                        file_type='cv'
+                    ) }}"
                     target="_blank"
                     rel="noopener"
                   >
-                    Open CV in New Tab ↗
+                    Open Full Size ↗
                   </a>
                 </div>
               </div>
+
+              <!-- CV PREVIEW -->
+              <div class="cv-preview-card">
+                <div class="cv-preview-header">
+                  <div>
+                    <div class="cv-preview-title">CV Preview</div>
+                    <div class="cv-preview-subtitle">
+                      View the uploaded resume without leaving this page.
+                    </div>
+                  </div>
+
+                
+                </div>
+
+                <div class="cv-preview-container" id="cv-preview-container">
+                  <div id="cv-preview-loading" class="cv-preview-loading">
+                    <div class="cv-preview-spinner"></div>
+                    <div>Loading CV preview...</div>
+                  </div>
+
+                  <div id="pdf-preview-pages" class="pdf-preview-pages"></div>
+
+                  <div id="cv-preview-error" class="cv-preview-error">
+                    <div class="cv-preview-error-icon">📄</div>
+                    <div class="cv-preview-error-title">Preview not available</div>
+                    <p class="cv-preview-error-text">
+                      This CV could not be displayed inside the page. You can
+                      open the original CV in a new tab instead.
+                    </p>
+                    <a
+                      class="btn"
+                      href="{{ url_for(
+                          'candidate.candidate_file',
+                          candidate_id=candidate.id,
+                          file_type='cv'
+                      ) }}"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      Open CV in New Tab ↗
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              {% else %}
+
+              <div class="cv-preview-card">
+                <div class="cv-preview-empty">
+                  <div class="cv-preview-empty-icon">📄</div>
+                  <div class="cv-preview-title">No CV Uploaded</div>
+                  <p>No resume is available for preview.</p>
+                </div>
+              </div>
+
+              {% endif %}
+
+              <!-- OTHER ATTACHMENTS -->
+              <div class="sub-section" style="margin-top: 26px;">
+                <span class="sub-section-icon">
+                  <i class="fa-solid fa-paperclip"></i>
+                </span>
+                <div>
+                  <h3 class="sub-section-title">Other Attachments</h3>
+                  <p class="sub-section-subtitle">Optional supporting documents.</p>
+                </div>
+              </div>
+
+              {% if candidate.attachment_paths %}
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  {% for attachment in candidate.attachment_paths %}
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#fafbff;border:1px solid #e6eaf2;border-radius:12px;">
+                      <div class="document-info">
+                        <div class="document-name">Attachment {{ loop.index }}</div>
+                        <div class="document-note">Supporting document</div>
+                      </div>
+
+                      <a class="btn btn-light"
+                        href="{{ url_for(
+                            'candidate.candidate_file',
+                            candidate_id=candidate.id,
+                            file_type='attachment',
+                            attachment_index=loop.index0
+                        ) }}"
+                        target="_blank"
+                        rel="noopener">
+                        Open File ↗
+                      </a>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="muted" style="margin: 0; font-size: 13px;">Not uploaded.</p>
+              {% endif %}
             </div>
 
-            {% else %}
+            <!-- ============================================
+                 TAB 4: ADDITIONAL
+                 ============================================ -->
+            <div class="tab-panel" data-panel="additional">
 
-            <!-- =================================================
-                             NO CV
-                             ================================================= -->
+              <div class="sub-section" style="margin-top: 0;">
+                <span class="sub-section-icon">
+                  <i class="fa-solid fa-circle-info"></i>
+                </span>
+                <div>
+                  <h3 class="sub-section-title">Additional Information</h3>
+                  <p class="sub-section-subtitle">Channel, application source and extra notes.</p>
+                </div>
+              </div>
 
-            <div class="cv-preview-card">
-              <div class="cv-preview-empty">
-                <div class="cv-preview-empty-icon">📄</div>
+              <div class="info-grid">
+                <div class="info-item">
+                  <div class="label">Channel</div>
+                  <div class="value {% if not candidate.channel %}value-muted{% endif %}">
+                    {{ candidate.channel or 'Not provided' }}
+                  </div>
+                </div>
 
-                <div class="cv-preview-title">No CV Uploaded</div>
-
-                <p>No resume is available for preview.</p>
+                <div class="info-item full">
+                  <div class="label">Additional Data</div>
+                  <div class="value pre-line {% if not candidate.additional_data %}value-muted{% endif %}">
+                    {{ candidate.additional_data or 'Not provided' }}
+                  </div>
+                </div>
               </div>
             </div>
 
-            {% endif %}
-
-            <!-- OTHER ATTACHMENTS -->
-            <div class="document" style="display:block;">
-                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-                    <div class="file-icon">DOC</div>
-                    <div class="document-info">
-                        <div class="document-name">Other Attachments</div>
-                        <div class="document-note">Optional supporting documents</div>
-                    </div>
-                </div>
-
-                {% if candidate.attachment_paths %}
-                    <div style="display:flex;flex-direction:column;gap:10px;">
-                        {% for attachment in candidate.attachment_paths %}
-                            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
-                                <div class="document-info">
-                                    <div class="document-name">
-                                        Attachment {{ loop.index }}
-                                    </div>
-                                    <div class="document-note">
-                                        Supporting document
-                                    </div>
-                                </div>
-
-                                <a class="btn"
-                                  href="{{ url_for(
-                                      'candidate.candidate_file',
-                                      candidate_id=candidate.id,
-                                      file_type='attachment',
-                                      attachment_index=loop.index0
-                                  ) }}"
-                                  target="_blank"
-                                  rel="noopener">
-                                    Open File ↗
-                                </a>
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% else %}
-                    <span class="muted">Not uploaded</span>
-                {% endif %}
-            </div>
-          
           </div>
         </section>
       </div>
 
-      <!-- =============================================================
-                 APPLICATION DETAILS
-                 ============================================================= -->
-
+      <!-- =========================================================
+           RIGHT: Application Details Sidebar
+           ========================================================= -->
       <aside>
         <section class="card">
           <div class="card-head">
-            <h2>Application Details</h2>
+            <h2>Application Summary</h2>
+            <p class="muted" style="font-size: 12px;">Recruitment status and timeline.</p>
           </div>
 
           <div class="card-body">
-            <div style="margin-bottom: 23px">
-              <div class="label">Candidate ID</div>
 
+            <div class="side-item">
+              <div class="label">Candidate ID</div>
               <div class="value">{{ candidate.id }}</div>
             </div>
 
-            <div style="margin-bottom: 23px">
-              <div class="label">Current Status</div>
-
-              <div class="value">
+            <div class="side-item">
+              <div class="label">Status</div>
+              <span class="side-badge">
                 {{ candidate.status|replace('_', ' ')|title }}
-              </div>
+              </span>
             </div>
 
-            <div style="margin-bottom: 23px">
+            <div class="side-item">
               <div class="label">Branch</div>
-
               <div class="value">{{ candidate.branch_name or '—' }}</div>
             </div>
 
-            <div style="margin-bottom: 23px">
+            <div class="side-item">
               <div class="label">Department</div>
-
               <div class="value">{{ candidate.department_name or '—' }}</div>
             </div>
-            <div style="margin-bottom: 23px">
-                  <div class="label">Position</div>
-                  <div class="value">
-                      {{ candidate.position or 'N/A' }}
-                  </div>
-            </div>
-            <div style="margin-bottom: 23px">
-              <div class="label">Created Date</div>
 
+            <div class="side-item">
+              <div class="label">Position</div>
+              <div class="value">{{ candidate.position or '—' }}</div>
+            </div>
+
+            <div class="side-item">
+              <div class="label">Created</div>
               <div class="value">
-                {{ candidate.created_at.strftime( '%d %B %Y' ) if
-                candidate.created_at else '—' }}
+                {{ candidate.created_at.strftime('%d %b %Y') if candidate.created_at else '—' }}
               </div>
             </div>
 
             {% if candidate.status in ['resigned', 'resign'] %}
-
-            <div style="margin-bottom: 23px">
-                <div class="label">Joined Date</div>
-
-                <div class="value">
-                    {{ candidate.joined_date.strftime('%d %B %Y')
-                      if candidate.joined_date else '—' }}
-                </div>
-            </div>
-
-            <div style="margin-bottom: 23px">
-                <div class="label">Resigned Date</div>
-
-                <div class="value">
-                    {{ candidate.resigned_date.strftime('%d %B %Y')
-                      if candidate.resigned_date else '—' }}
-                </div>
-            </div>
-
-            {% endif %}
-
-            <div>
-              <div class="label">Last Updated</div>
-
+            <div class="side-item">
+              <div class="label">Joined</div>
               <div class="value">
-                {{ candidate.updated_at.strftime( '%d %B %Y' ) if
-                candidate.updated_at else '—' }}
+                {{ candidate.joined_date.strftime('%d %b %Y') if candidate.joined_date else '—' }}
               </div>
             </div>
+
+            <div class="side-item">
+              <div class="label">Resigned</div>
+              <div class="value">
+                {{ candidate.resigned_date.strftime('%d %b %Y') if candidate.resigned_date else '—' }}
+              </div>
+            </div>
+            {% endif %}
+
+            <div class="side-item">
+              <div class="label">Last Updated</div>
+              <div class="value">
+                {{ candidate.updated_at.strftime('%d %b %Y') if candidate.updated_at else '—' }}
+              </div>
+            </div>
+
           </div>
         </section>
       </aside>
@@ -977,7 +1496,6 @@ endblock %} {% block extra_css %}
                 {% set is_locked = false %}
                 {% set lock_reason = "" %}
 
-                {# First Interview tab check #}
                 {% if stage_tab == 'first_interview' %}
                     {% if not candidate.first_interview_date or not candidate.first_interview_time %}
                         {% set is_locked = true %}
@@ -988,7 +1506,6 @@ endblock %} {% block extra_css %}
                     {% endif %}
                 {% endif %}
 
-                {# Second Interview tab check #}
                 {% if stage_tab == 'second_interview' %}
                     {% if not candidate.second_interview_date or not candidate.second_interview_time %}
                         {% set is_locked = true %}
@@ -999,7 +1516,6 @@ endblock %} {% block extra_css %}
                     {% endif %}
                 {% endif %}
 
-                {# Candidates Tab #}
                 {% if stage_tab == 'candidates' and candidate.status == 'applied' %}
                     <form class="inline-form js-stage-decision" method="POST"
                         action="{{ url_for('candidate.accept_candidate', candidate_id=candidate.id) }}"
@@ -1023,7 +1539,6 @@ endblock %} {% block extra_css %}
                     </form>
                 {% endif %}
 
-                {# Interview Request Tab #}
                 {% if stage_tab == 'interview_request' and candidate.status == 'interview_requested' %}
                     <form class="inline-form js-stage-decision" method="POST"
                         action="{{ url_for('candidate.accept_candidate', candidate_id=candidate.id) }}"
@@ -1065,9 +1580,7 @@ endblock %} {% block extra_css %}
                         <button type="submit" class="btn btn-light">Cancel</button>
                     </form>
                 {% endif %}
-
                                 
-                {# First Interview Tab #}
                 {% if stage_tab == 'first_interview' and candidate.status == 'first_interview' %}
 
                     {% if is_locked %}
@@ -1097,9 +1610,7 @@ endblock %} {% block extra_css %}
                             data-position="{{ candidate.position or '' }}"
                             data-current-stage="First Interview"
                             data-next-status="second_interview">
-
                             <input type="hidden" name="tab" value="{{ stage_tab }}">
-
                             <button type="submit" class="btn btn-primary">
                                 Accept (Schedule 2nd Interview)
                             </button>
@@ -1112,15 +1623,12 @@ endblock %} {% block extra_css %}
                             data-email="{{ candidate.email or '' }}"
                             data-position="{{ candidate.position or '' }}"
                             data-current-stage="First Interview">
-
                             <input type="hidden" name="tab" value="{{ stage_tab }}">
-
                             <button type="submit" class="btn btn-danger">
                                 Reject
                             </button>
                         </form>
 
-                        <!-- FIRST INTERVIEW SKIP -> OFFER -->
                         <form class="inline-form js-stage-decision" method="POST"
                             action="{{ url_for('candidate.skip_candidate', candidate_id=candidate.id) }}"
                             data-decision="skip"
@@ -1129,9 +1637,7 @@ endblock %} {% block extra_css %}
                             data-position="{{ candidate.position or '' }}"
                             data-current-stage="First Interview"
                             data-next-status="offer">
-
                             <input type="hidden" name="tab" value="{{ stage_tab }}">
-
                             <button type="submit" class="btn btn-skip">
                                 Skip (Move to Offer)
                             </button>
@@ -1144,9 +1650,7 @@ endblock %} {% block extra_css %}
                         data-decision="cancel"
                         data-candidate-name="{{ candidate.name }}"
                         data-email="{{ candidate.email or '' }}">
-
                         <input type="hidden" name="tab" value="{{ stage_tab }}">
-
                         <button type="submit" class="btn btn-light">
                             Cancel
                         </button>
@@ -1154,8 +1658,6 @@ endblock %} {% block extra_css %}
 
                 {% endif %}
 
-
-                {# Second Interview Tab #}
                 {% if stage_tab == 'second_interview' and candidate.status == 'second_interview' %}
                     {% if is_locked %}
                         <button type="button" class="btn btn-primary btn-disabled" title="{{ lock_reason }}" disabled>
@@ -1189,7 +1691,6 @@ endblock %} {% block extra_css %}
                             <button type="submit" class="btn btn-danger">Reject</button>
                         </form>
 
-                        <!-- Skip button added here for Second Interview -->
                         <form class="inline-form js-stage-decision" method="POST"
                             action="{{ url_for('candidate.skip_candidate', candidate_id=candidate.id) }}"
                             data-decision="skip" data-candidate-name="{{ candidate.name }}"
@@ -1211,7 +1712,6 @@ endblock %} {% block extra_css %}
                     </form>
                 {% endif %}
 
-                {# Offer Tab #}
                 {% if stage_tab == 'offer' and candidate.status == 'offer' %}
                     <form class="inline-form js-stage-decision" method="POST"
                         action="{{ url_for('candidate.accept_candidate', candidate_id=candidate.id) }}"
@@ -1243,7 +1743,6 @@ endblock %} {% block extra_css %}
                     </form>
                 {% endif %}
 
-                {# Joined Tab #}
                 {% if stage_tab == 'joined' and candidate.status == 'joined' %}
                     <form class="inline-form js-stage-decision" method="POST"
                         action="{{ url_for('candidate.resign_candidate', candidate_id=candidate.id) }}"
@@ -1259,12 +1758,9 @@ endblock %} {% block extra_css %}
     </section>
     {% endif %}
 
-    <!-- အောက်ဆုံးမှာရှိတဲ့ Back Button အပိုင်း (Back to Candidate Workflow ရဲ့ အပေါ်နားမှာ) ကို ရှာပြီး အောက်ပါအတိုင်း အစားထိုးပါ -->
-
     <!-- =============================================================
              BACK BUTTON
      ============================================================= -->
-
     <div class="back-row">
       {% if return_to == 'records' %}
 
@@ -1294,7 +1790,7 @@ endblock %} {% block extra_css %}
 
       <a
         class="btn btn-light"
-        href="{{ url_for(
+        href="{{ url_for( 
                     'candidate.candidates',
                     tab=return_tab,
                     global_search=return_global_search,
@@ -1312,6 +1808,60 @@ endblock %} {% block extra_css %}
 {% endif %}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<script>
+  // ==========================================
+  // TAB SWITCHING
+  // ==========================================
+  document.addEventListener("DOMContentLoaded", function () {
+    const tabButtons = document.querySelectorAll(".profile-page .tab-btn");
+    const tabPanels = document.querySelectorAll(".profile-page .tab-panel");
+
+    if (!tabButtons.length || !tabPanels.length) return;
+
+    // Restore last active tab from sessionStorage
+    try {
+      const savedTab = sessionStorage.getItem("candidateDetailTab");
+      if (savedTab) {
+        const targetBtn = document.querySelector(
+          '.profile-page .tab-btn[data-tab="' + savedTab + '"]'
+        );
+        const targetPanel = document.querySelector(
+          '.profile-page .tab-panel[data-panel="' + savedTab + '"]'
+        );
+        if (targetBtn && targetPanel) {
+          tabButtons.forEach(b => b.classList.remove("active"));
+          tabPanels.forEach(p => p.classList.remove("active"));
+          targetBtn.classList.add("active");
+          targetPanel.classList.add("active");
+        }
+      }
+    } catch (e) {
+      // sessionStorage unavailable
+    }
+
+    tabButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const tab = this.dataset.tab;
+        if (!tab) return;
+
+        tabButtons.forEach(b => b.classList.remove("active"));
+        tabPanels.forEach(p => p.classList.remove("active"));
+
+        this.classList.add("active");
+
+        const panel = document.querySelector(
+          '.profile-page .tab-panel[data-panel="' + tab + '"]'
+        );
+        if (panel) panel.classList.add("active");
+
+        try {
+          sessionStorage.setItem("candidateDetailTab", tab);
+        } catch (e) {}
+      });
+    });
+  });
+</script>
 
 <script>
   document.addEventListener("DOMContentLoaded", function () {
@@ -1765,8 +2315,6 @@ endblock %} {% block extra_css %}
             background:#7d8bb3;
         }
 
-        /* CANCEL / RESIGN: SHOW REASON ONLY
-          RESIGN ALSO ALLOWS ITS ATTACHMENT */
         #emailPreviewFields.reason-only
         > :not(#decisionReasonField):not(#resignAttachmentField) {
             display:none !important;
@@ -1916,16 +2464,12 @@ endblock %} {% block extra_css %}
 
     let pendingDecisionForm = null;
 
-    // ==========================================
-    // INTERVIEW STAGE
-    // ==========================================
     function getInterviewStage(tab) {
         if (tab === "interview_request") return "First Interview";
         if (tab === "first_interview") return "Second Interview";
         return null;
     }
 
-    // Skip from Interview Request goes to Second Interview
     function getScheduleStage(decision, tab) {
         if (decision === "skip" && tab === "interview_request") {
             return "Second Interview";
@@ -1946,9 +2490,6 @@ endblock %} {% block extra_css %}
         return false;
     }
 
-    // ==========================================
-    // TODAY DATE - ASIA/YANGON
-    // ==========================================
     function getTodayDate() {
         const now = new Date();
 
@@ -1965,9 +2506,6 @@ endblock %} {% block extra_css %}
         return year + "-" + month + "-" + day;
     }
 
-    // ==========================================
-    // UPDATE EMAIL WITH INTERVIEW SCHEDULE
-    // ==========================================
     function updateInterviewSchedulePreview() {
         if (!previewEmailBody) return;
 
@@ -2029,9 +2567,6 @@ endblock %} {% block extra_css %}
         });
     }
 
-    // ==========================================
-    // OPEN DECISION MODAL
-    // ==========================================
     forms.forEach(function (form) {
 
         form.addEventListener("submit", function (e) {
@@ -2056,20 +2591,17 @@ endblock %} {% block extra_css %}
                 activeTab === "first_interview" &&
                 (this.dataset.nextStatus || "").trim().toLowerCase() === "offer";
 
-            // SECOND INTERVIEW ACCEPT -> OFFER
             const isSecondInterviewAcceptToOffer =
                 decision === "accept" &&
                 activeTab === "second_interview" &&
                 (this.dataset.nextStatus || "").trim().toLowerCase() === "offer";
 
-            // Allow attachment only for these two Offer flows.
             const showOfferAttachment =
                 isSkipToOffer || isSecondInterviewAcceptToOffer;
 
             const scheduleStage = getScheduleStage(decision, activeTab);
             const requiresSchedule = requiresInterviewSchedule(decision, activeTab);
 
-            // RESET MODAL
             decisionModal.className = "modal-backdrop";
 
             emailPreviewFields.style.display = "none";
@@ -2096,7 +2628,6 @@ endblock %} {% block extra_css %}
             if (skipAttachmentField) {
                 skipAttachmentField.style.display = "none";
             }
-            // RESET RESIGN ATTACHMENT
             if (resignAttachment) {
                 resignAttachment.value = "";
             }
@@ -2104,7 +2635,6 @@ endblock %} {% block extra_css %}
             if (resignAttachmentField) {
                 resignAttachmentField.style.display = "none";
             }
-            // RESET SCHEDULE
             interviewDate.value = "";
             interviewDate.required = false;
             interviewDate.min = getTodayDate();
@@ -2115,9 +2645,6 @@ endblock %} {% block extra_css %}
             interviewer.value = "";
             interviewer.required = false;
 
-            // ==================================
-            // ACCEPT
-            // ==================================
             if (decision === "accept") {
 
                 decisionModal.classList.add("decision-accept");
@@ -2146,8 +2673,6 @@ endblock %} {% block extra_css %}
 
                 emailPreviewFields.style.display = "block";
 
-                // Show attachment for Second Interview -> Accept -> Offer only.
-                // Existing First Interview -> Skip -> Offer is handled below.
                 if (skipAttachmentField) {
                     skipAttachmentField.style.display =
                         isSecondInterviewAcceptToOffer ? "block" : "none";
@@ -2171,10 +2696,6 @@ endblock %} {% block extra_css %}
                     updateInterviewSchedulePreview();
                 }
             }
-
-            // ==================================
-            // SKIP
-            // ==================================
             else if (decision === "skip") {
 
                 decisionModal.classList.add("decision-skip");
@@ -2202,7 +2723,6 @@ endblock %} {% block extra_css %}
 
                 confirmDecision.textContent = email.trim() ? "Send & Skip" : "Confirm & Skip";
 
-                // Show schedule/reason even when email fields are hidden.
                 emailPreviewFields.style.display = "block";
                 if (!email.trim()) {
                     emailFields.style.display = "none";
@@ -2210,7 +2730,6 @@ endblock %} {% block extra_css %}
                 }
                 decisionReasonField.style.display = "block";
                 
-                // Attachment is available only for First Interview -> Offer.
                 if (skipAttachmentField) {
                     skipAttachmentField.style.display =
                         isSkipToOffer ? "block" : "none";
@@ -2219,7 +2738,6 @@ endblock %} {% block extra_css %}
                 decisionReason.required = true;
                 decisionReason.placeholder = "Enter reason for skipping this stage...";
 
-                // Skip from Interview Request requires Second Interview schedule
                 if (requiresSchedule) {
                     interviewScheduleFields.style.display = "block";
 
@@ -2235,10 +2753,6 @@ endblock %} {% block extra_css %}
                     updateInterviewSchedulePreview();
                 }
             }
-
-            // ==================================
-            // REJECT
-            // ==================================
             else if (decision === "reject") {
 
                 decisionModal.classList.add("decision-reject");
@@ -2275,10 +2789,6 @@ endblock %} {% block extra_css %}
                 decisionReason.required = true;
                 decisionReason.placeholder = "Enter reason for rejection...";
             }
-
-            // ==========================================
-            // CANCEL
-            // ==========================================
             else if (decision === "cancel") {
 
                 decisionModal.classList.add("decision-cancel");
@@ -2291,7 +2801,6 @@ endblock %} {% block extra_css %}
                     "You are cancelling " + name +
                     " from the current recruitment stage. Please provide a reason before confirming.";
 
-                // Show reason only — hide email and interview schedule fields
                 emailPreviewFields.style.display = "block";
                 emailPreviewFields.classList.add("reason-only");
 
@@ -2305,11 +2814,6 @@ endblock %} {% block extra_css %}
 
                 confirmDecision.textContent = "Confirm Cancellation";
             }
-                        
-
-            // ==================================
-            // RESIGN
-            // ==================================
             else if (decision === "resign") {
 
                 decisionModal.classList.add("decision-resign");
@@ -2322,7 +2826,6 @@ endblock %} {% block extra_css %}
                     name +
                     " will be moved from Joined to Resigned. Please provide a reason and optional attachment.";
 
-                // Show reason and optional attachment
                 emailPreviewFields.style.display = "block";
                 emailPreviewFields.classList.add("reason-only");
 
@@ -2339,7 +2842,6 @@ endblock %} {% block extra_css %}
                 confirmDecision.textContent = "Yes, Mark Resign";
             }
                         
-            // SHOW MODAL
             decisionModal.style.display = "flex";
 
             if (requiresSchedule && interviewDate) {
@@ -2352,9 +2854,6 @@ endblock %} {% block extra_css %}
         });
     });
 
-    // ==========================================
-    // CLOSE MODAL
-    // ==========================================
     function closeDecisionModal() {
         if (decisionModal) {
             decisionModal.style.display = "none";
@@ -2384,9 +2883,6 @@ endblock %} {% block extra_css %}
         }
     });
 
-    // ==========================================
-    // CONFIRM DECISION
-    // ==========================================
     if (confirmDecision) {
 
         confirmDecision.addEventListener("click", function (e) {
@@ -2410,7 +2906,6 @@ endblock %} {% block extra_css %}
                 activeTab === "first_interview" &&
                 (originalForm.dataset.nextStatus || "").trim().toLowerCase() === "offer";
 
-            // SECOND INTERVIEW ACCEPT -> OFFER
             const isSecondInterviewAcceptToOffer =
                 decision === "accept" &&
                 activeTab === "second_interview" &&
@@ -2427,9 +2922,6 @@ endblock %} {% block extra_css %}
                 ["accept", "skip", "reject"].includes(decision) && candidateEmail !== "";
             const requiresReason = ["skip", "reject", "cancel", "resign"].includes(decision);
 
-            // ==================================
-            // HIDDEN FIELD HELPER
-            // ==================================
             function setHiddenField(name, value) {
 
                 let field = originalForm.querySelector(
@@ -2446,9 +2938,6 @@ endblock %} {% block extra_css %}
                 field.value = value;
             }
 
-            // ==================================
-            // VALIDATE INTERVIEW SCHEDULE
-            // ==================================
             if (requiresSchedule) {
 
                 if (
@@ -2508,9 +2997,6 @@ endblock %} {% block extra_css %}
                 setHiddenField("interviewer", interviewer.value.trim());
             }
 
-            // ==================================
-            // VALIDATE EMAIL
-            // ==================================
             if (requiresEmail) {
 
                 if (
@@ -2535,10 +3021,8 @@ endblock %} {% block extra_css %}
 
                 setHiddenField("email_to", previewEmailTo.value.trim());
                 setHiddenField("email_subject", previewEmailSubject.value.trim());
-                // Email body contains only the email message, never the reason.
                 setHiddenField("email_body", previewEmailBody.value.trim());
             } else {
-                // Ensure no stale email payload is submitted for candidates without email.
                 ["email_to", "email_subject", "email_body"].forEach(function (fieldName) {
                     const field = originalForm.querySelector(
                         'input[type="hidden"][name="' + fieldName + '"]'
@@ -2547,10 +3031,6 @@ endblock %} {% block extra_css %}
                 });
             }
             
-            // ==========================================
-            // VALIDATE FIRST INTERVIEW -> OFFER ATTACHMENT
-            // ==========================================
-
             let selectedSkipAttachment = null;
 
             if (allowOfferAttachment && skipEmailAttachment) {
@@ -2593,10 +3073,6 @@ endblock %} {% block extra_css %}
                     }
                 }
             }
-
-            // ==========================================
-            // VALIDATE RESIGN ATTACHMENT
-            // ==========================================
 
             let selectedResignAttachment = null;
 
@@ -2641,9 +3117,6 @@ endblock %} {% block extra_css %}
                 }
             }
 
-            // ==================================
-            // VALIDATE REASON
-            // ==================================
             if (requiresReason) {
 
                 const reason = decisionReason.value.trim();
@@ -2662,24 +3135,14 @@ endblock %} {% block extra_css %}
 
                 decisionReason.setCustomValidity("");
 
-                // Reason is sent separately to backend.
-                // It will NOT be included in email_body.
                 setHiddenField("remarks", reason);
             }
 
-            // ==================================
-            // SUBMIT
-            // ==================================
             confirmDecision.disabled = true;
             confirmDecision.textContent = "Processing...";
 
             decisionModal.style.display = "none";
             pendingDecisionForm = null;
-
-            // ==========================================
-            // APPEND OPTIONAL ATTACHMENT
-            // FIRST INTERVIEW -> OFFER ONLY
-            // ==========================================
 
             if (
                 allowOfferAttachment &&
@@ -2692,9 +3155,6 @@ endblock %} {% block extra_css %}
 
                 originalForm.appendChild(skipEmailAttachment);
             }
-            // ==========================================
-            // APPEND OPTIONAL RESIGN ATTACHMENT
-            // ==========================================
 
             if (
                 decision === "resign" &&

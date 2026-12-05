@@ -1,9 +1,8 @@
-
 {% extends "base.html" %}
 
 {% block title %}Edit Candidate{% endblock %}
 {% block page_heading %}Edit Candidate{% endblock %}
-{% block page_subtitle %}Update candidate contact details, department and uploaded documents.{% endblock %}
+{% block page_subtitle %}Update candidate details, department and uploaded documents.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -222,6 +221,49 @@
     color:#991b1b;
 }
 
+/* Section divider */
+.edit-candidate-page .ec-section {
+    grid-column:1/-1;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin:10px 0 2px;
+    padding-bottom:10px;
+    border-bottom:1px solid var(--ec-border);
+}
+
+.edit-candidate-page .ec-section:first-child {
+    margin-top:0;
+}
+
+.edit-candidate-page .ec-section-icon {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:34px;
+    height:34px;
+    flex:0 0 34px;
+    border-radius:10px;
+    background:#eef2ff;
+    color:var(--ec-primary-dark);
+    font-size:14px;
+}
+
+.edit-candidate-page .ec-section-title {
+    margin:0;
+    color:var(--ec-text);
+    font-size:14px;
+    font-weight:800;
+    letter-spacing:-.2px;
+}
+
+.edit-candidate-page .ec-section-subtitle {
+    margin:2px 0 0;
+    color:var(--ec-muted);
+    font-size:11px;
+    font-weight:500;
+}
+
 /* Permission denied modal */
 .permission-modal {
     position:fixed;
@@ -306,7 +348,8 @@
         grid-template-columns:1fr;
     }
 
-    .edit-candidate-page .ec-field.ec-full {
+    .edit-candidate-page .ec-field.ec-full,
+    .edit-candidate-page .ec-section {
         grid-column:auto;
     }
 
@@ -402,6 +445,19 @@
 
                 <div class="ec-form-grid">
 
+                    <!-- ============================================ -->
+                    <!-- 1. BASIC INFORMATION                          -->
+                    <!-- ============================================ -->
+                    <div class="ec-section">
+                        <span class="ec-section-icon">
+                            <i class="fa-solid fa-user"></i>
+                        </span>
+                        <div>
+                            <h4 class="ec-section-title">Basic Information</h4>
+                            <p class="ec-section-subtitle">Name, father's name, profile image, date of birth and NRC.</p>
+                        </div>
+                    </div>
+
                     <div class="ec-field">
                         <label for="name">
                             Full name <span class="ec-required">*</span>
@@ -411,7 +467,74 @@
                                name="name"
                                maxlength="150"
                                required
-                               value="{{ candidate.name }}">
+                               value="{{ candidate.name or '' }}">
+                    </div>
+
+                    <div class="ec-field">
+                        <label for="father_name">အဖအမည်</label>
+
+                        <input id="father_name"
+                               name="father_name"
+                               maxlength="150"
+                               value="{{ candidate.father_name or '' }}">
+                    </div>
+
+                    <div class="ec-field ec-full">
+                        <label for="profile_image">
+                            Profile Image <span class="ec-muted">(Optional)</span>
+                        </label>
+
+                        <div class="ec-file-box">
+                            <p class="ec-hint">
+                                Current:
+                                {% if candidate.profile_image_path %}
+                                <a class="ec-file-link"
+                                   href="{{ url_for('candidate.candidate_file', candidate_id=candidate.id, file_type='profile_image') }}"
+                                   target="_blank"
+                                   rel="noopener">
+                                     View profile image
+                                </a>
+                                {% else %}
+                                    No profile image uploaded
+                                {% endif %}.
+                            </p>
+                            <input id="profile_image"
+                                   name="profile_image"
+                                   type="file"
+                                   accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                            <p class="ec-hint">JPG, JPEG, PNG, WEBP · Maximum 10 MB. Leave empty to keep current image.</p>
+                        </div>
+                    </div>
+
+                    <div class="ec-field">
+                        <label for="date_of_birth">မွေးသက္ကရာဇ်</label>
+
+                        <input id="date_of_birth"
+                               name="date_of_birth"
+                               type="date"
+                               value="{{ candidate.date_of_birth.strftime('%Y-%m-%d') if candidate.date_of_birth else '' }}">
+                    </div>
+
+                    <div class="ec-field">
+                        <label for="nrc">NRC number</label>
+
+                        <input id="nrc"
+                               name="nrc"
+                               maxlength="50"
+                               value="{{ candidate.nrc or '' }}">
+                    </div>
+
+                    <!-- ============================================ -->
+                    <!-- 2. PERSONAL INFORMATION                       -->
+                    <!-- ============================================ -->
+                    <div class="ec-section">
+                        <span class="ec-section-icon">
+                            <i class="fa-solid fa-id-card"></i>
+                        </span>
+                        <div>
+                            <h4 class="ec-section-title">Personal Information</h4>
+                            <p class="ec-section-subtitle">Phone, email, address, marital status, religion, ethnicity, height/weight.</p>
+                        </div>
                     </div>
 
                     <div class="ec-field">
@@ -428,7 +551,7 @@
                             inputmode="numeric"
                             pattern="[0-9]{7,11}"
                             oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)"
-                            value="{{ candidate.phone }}"
+                            value="{{ candidate.phone or '' }}"
                         >
 
                         <p class="ec-hint">
@@ -450,13 +573,70 @@
                         >
                     </div>
 
-                    <div class="ec-field">
-                        <label for="nrc">NRC number</label>
+                    <div class="ec-field ec-full">
+                        <label for="address">
+                            Address <span class="ec-muted">(Optional)</span>
+                        </label>
 
-                        <input id="nrc"
-                               name="nrc"
-                               maxlength="50"
-                               value="{{ candidate.nrc or '' }}">
+                        <textarea id="address"
+                                  name="address"
+                                  maxlength="5000"
+                                  placeholder="Enter candidate address if available">{{ candidate.address or '' }}</textarea>
+                    </div>
+
+                    <div class="ec-field">
+                        <label for="marital_status">အိမ်ထောင်ရှိ/မရှိ</label>
+
+                        <select id="marital_status" name="marital_status">
+                            <option value="">Select</option>
+                            <option value="ရှိ" {% if candidate.marital_status == 'ရှိ' %}selected{% endif %}>ရှိ</option>
+                            <option value="မရှိ" {% if candidate.marital_status == 'မရှိ' %}selected{% endif %}>မရှိ</option>
+                        </select>
+                    </div>
+
+                    <div class="ec-field">
+                        <label for="religion">ကိုးကွယ်သည့်ဘာသာ</label>
+
+                        <select id="religion" name="religion">
+                            <option value="">Select</option>
+                            <option value="ဗုဒ္ဓဘာသာ" {% if candidate.religion == 'ဗုဒ္ဓဘာသာ' %}selected{% endif %}>ဗုဒ္ဓဘာသာ</option>
+                            <option value="ခရစ်ယာန်" {% if candidate.religion == 'ခရစ်ယာန်' %}selected{% endif %}>ခရစ်ယာန်</option>
+                            <option value="အစ္စလာမ်" {% if candidate.religion == 'အစ္စလာမ်' %}selected{% endif %}>အစ္စလာမ်</option>
+                            <option value="ဟိန္ဒူ" {% if candidate.religion == 'ဟိန္ဒူ' %}selected{% endif %}>ဟိန္ဒူ</option>
+                            <option value="အခြား" {% if candidate.religion == 'အခြား' %}selected{% endif %}>အခြား</option>
+                        </select>
+                    </div>
+
+                    <div class="ec-field">
+                        <label for="ethnicity">လူမျိုး</label>
+
+                        <input id="ethnicity"
+                               name="ethnicity"
+                               maxlength="100"
+                               value="{{ candidate.ethnicity or '' }}">
+                    </div>
+
+                    <div class="ec-field">
+                        <label for="height_weight">အရပ် / အလေးချိန်</label>
+
+                        <input id="height_weight"
+                               name="height_weight"
+                               maxlength="100"
+                               value="{{ candidate.height_weight or '' }}"
+                               placeholder="ဥပမာ - 5 ft 6 in / 60 kg">
+                    </div>
+
+                    <!-- ============================================ -->
+                    <!-- 3. JOB INFORMATION                            -->
+                    <!-- ============================================ -->
+                    <div class="ec-section">
+                        <span class="ec-section-icon">
+                            <i class="fa-solid fa-briefcase"></i>
+                        </span>
+                        <div>
+                            <h4 class="ec-section-title">Job Information</h4>
+                            <p class="ec-section-subtitle">Branch, department, position and expected salary.</p>
+                        </div>
                     </div>
 
                     <div class="ec-field">
@@ -513,23 +693,24 @@
                     </div>
 
                     <div class="ec-field">
-                        <label for="position">
+                        <label for="position_id">
                             Position <span class="ec-required">*</span>
                         </label>
 
-                        <select id="position"
-                                name="position"
-                                data-current-position="{{ candidate.position or '' }}"
+                        <select id="position_id"
+                                name="position_id"
+                                data-current-position-id="{{ candidate.position_id or '' }}"
+                                data-current-position-name="{{ candidate.position or '' }}"
                                 required>
 
                             <option value="">Select position</option>
 
                             {% for position in positions %}
                             <option
-                                value="{{ position.position_name }}"
+                                value="{{ position.id }}"
+                                data-position-name="{{ position.position_name }}"
                                 data-department-id="{{ position.department_id }}"
-                                {% if position.department_id|string == candidate.department_id|string
-                                    and position.position_name == candidate.position %}selected{% endif %}>
+                                {% if candidate.position_id and position.id|string == candidate.position_id|string %}selected{% elif not candidate.position_id and position.position_name == candidate.position and position.department_id|string == candidate.department_id|string %}selected{% endif %}>
 
                                 {{ position.position_name }}
 
@@ -541,6 +722,80 @@
                         <p class="ec-hint">
                             Select the candidate's position.
                         </p>
+                    </div>
+
+                    <div class="ec-field">
+                        <label for="expected_salary">Expected Salary</label>
+
+                        <input id="expected_salary"
+                               name="expected_salary"
+                               maxlength="100"
+                               value="{{ candidate.expected_salary or '' }}"
+                               placeholder="ဥပမာ - 500,000 MMK">
+                    </div>
+
+                    <!-- ============================================ -->
+                    <!-- 4. EDUCATION & EXPERIENCE                     -->
+                    <!-- ============================================ -->
+                    <div class="ec-section">
+                        <span class="ec-section-icon">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </span>
+                        <div>
+                            <h4 class="ec-section-title">Education &amp; Experience</h4>
+                            <p class="ec-section-subtitle">Education, work experience and other training.</p>
+                        </div>
+                    </div>
+
+                    <div class="ec-field ec-full">
+                        <label for="education">ပညာအရည်အချင်း</label>
+
+                        <input id="education"
+                               name="education"
+                               maxlength="255"
+                               value="{{ candidate.education or '' }}">
+                    </div>
+
+                    <div class="ec-field ec-full">
+                        <label for="work_experience">Work Experience</label>
+
+                        <textarea id="work_experience"
+                                  name="work_experience"
+                                  maxlength="10000">{{ candidate.work_experience or '' }}</textarea>
+                    </div>
+
+                    <div class="ec-field ec-full">
+                        <label for="other_trainings">အခြားတက်ရောက်သည့်သင်တန်း</label>
+
+                        <textarea id="other_trainings"
+                                  name="other_trainings"
+                                  maxlength="10000">{{ candidate.other_trainings or '' }}</textarea>
+                    </div>
+
+                    <!-- ============================================ -->
+                    <!-- 5. DOCUMENTS                                  -->
+                    <!-- ============================================ -->
+                    <div class="ec-section">
+                        <span class="ec-section-icon">
+                            <i class="fa-solid fa-folder-open"></i>
+                        </span>
+                        <div>
+                            <h4 class="ec-section-title">Documents</h4>
+                            <p class="ec-section-subtitle">Channel, CV, other attachments and additional information.</p>
+                        </div>
+                    </div>
+
+                    <div class="ec-field">
+                        <label for="channel">
+                            Channel <span class="ec-required">*</span>
+                        </label>
+
+                        <input id="channel"
+                               name="channel"
+                               maxlength="100"
+                               required
+                               value="{{ candidate.channel or '' }}"
+                               placeholder="e.g. Facebook, JobNet, Referral">
                     </div>
 
                     <div class="ec-field">
@@ -570,17 +825,6 @@
                                    accept=".pdf,.doc,.docx">
                             <p style="font-size: 11px;">Note: To upload a new CV, click "Choose File" above. Leave empty to keep your current file. (Maximum 10 MB)</p>
                         </div>
-                    </div>
-
-                    <div class="ec-field ec-full">
-                        <label for="address">
-                            Address <span class="ec-muted">(Optional)</span>
-                        </label>
-
-                        <textarea id="address"
-                                  name="address"
-                                  maxlength="5000"
-                                  placeholder="Enter candidate address if available">{{ candidate.address or '' }}</textarea>
                     </div>
 
                     <div class="ec-field ec-full">
@@ -638,6 +882,18 @@
                         </div>
                     </div>
 
+                    <div class="ec-field ec-full">
+                        <label for="additional_data">
+                            Additional Information
+                            <span class="ec-muted">(Optional)</span>
+                        </label>
+
+                        <textarea id="additional_data"
+                                  name="additional_data"
+                                  maxlength="10000"
+                                  placeholder="Enter any additional candidate information...">{{ candidate.additional_data or '' }}</textarea>
+                    </div>
+
                 </div>
 
                 <div class="ec-form-actions">
@@ -666,7 +922,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const branchSelect = document.getElementById("branch_id");
     const departmentSelect = document.getElementById("department_id");
-    const positionSelect = document.getElementById("position");
+    const positionSelect = document.getElementById("position_id");
     const phoneInput = document.getElementById("phone");
 
     // ------------------------------------------
@@ -683,7 +939,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Save original candidate values
     const originalDepartment = departmentSelect.value;
-    const originalPosition = positionSelect.dataset.currentPosition || "";
+    const originalPositionId = positionSelect.dataset.currentPositionId || "";
+    const originalPositionName = positionSelect.dataset.currentPositionName || "";
 
     // ------------------------------------------
     // Branch -> Department filtering
@@ -742,9 +999,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const selectedDepartment = departmentSelect.value;
 
-        const previousPosition = resetSelection
+        const previousPositionId = resetSelection
             ? ""
-            : (positionSelect.value || originalPosition);
+            : (positionSelect.value || originalPositionId);
+
+        const previousPositionName = resetSelection
+            ? ""
+            : (positionSelect.dataset.currentPositionName || originalPositionName);
 
         positionSelect.innerHTML = "";
 
@@ -771,8 +1032,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 positionSelect.appendChild(clonedOption);
 
                 if (
-                    previousPosition &&
-                    clonedOption.value === previousPosition
+                    previousPositionId &&
+                    String(clonedOption.value) === String(previousPositionId)
                 ) {
                     clonedOption.selected = true;
                     positionExists = true;

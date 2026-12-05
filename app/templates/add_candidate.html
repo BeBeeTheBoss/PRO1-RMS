@@ -2,8 +2,7 @@
 
 {% block title %}Add Candidate | Recruitment System{% endblock %}
 {% block page_heading %}Add New Candidate{% endblock %}
-{% block page_subtitle %}Fill in candidate details to register a new applicant in the recruitment pipeline.{% endblock
-%}
+{% block page_subtitle %}Fill in candidate details to register a new applicant in the recruitment pipeline.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -18,6 +17,7 @@
         --add-bg: #f7f8fc;
         --add-card: #fff;
         --add-danger: #ef4444;
+        --add-success: #10b981;
         --add-radius: 18px
     }
 
@@ -69,6 +69,30 @@
         font-size: 20px;
         font-weight: 800;
         letter-spacing: -.4px
+    }
+
+    .add-candidate-page .radio-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+        min-height: 42px;
+    }
+
+    .add-candidate-page .radio-group label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--add-secondary);
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    .add-candidate-page .radio-group input[type="radio"] {
+        accent-color: var(--add-primary);
+        width: 15px;
+        height: 15px;
+        margin: 0;
     }
 
     .add-candidate-page .small-note {
@@ -211,10 +235,208 @@
         background: #fff
     }
 
+    /* ============================================
+       MULTI-STEP WIZARD LAYOUT
+       ============================================ */
+    .add-candidate-page .wizard-layout {
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr);
+        gap: 32px;
+        align-items: start;
+    }
+
+    /* Timeline sidebar */
+    .add-candidate-page .wizard-timeline {
+        position: sticky;
+        top: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 20px 16px;
+        border: 1px solid var(--add-border);
+        border-radius: 16px;
+        background: linear-gradient(180deg, #fafbff, #fff);
+    }
+
+    .add-candidate-page .wizard-step {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px 10px;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: background .18s, transform .18s;
+        border: 0;
+        background: transparent;
+        text-align: left;
+        width: 100%;
+        font: inherit;
+        color: inherit;
+    }
+
+    .add-candidate-page .wizard-step:hover {
+        background: #eef2ff;
+    }
+
+    .add-candidate-page .wizard-step:focus-visible {
+        outline: 3px solid rgba(79, 70, 229, .2);
+        outline-offset: 2px;
+    }
+
+    .add-candidate-page .wizard-step-marker {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+        border-radius: 50%;
+        border: 2px solid var(--add-border);
+        background: #fff;
+        color: var(--add-muted);
+        font-size: 13px;
+        font-weight: 800;
+        transition: all .25s ease;
+        z-index: 1;
+    }
+
+    .add-candidate-page .wizard-step-connector {
+        position: absolute;
+        left: 26px;
+        top: 46px;
+        width: 2px;
+        height: calc(100% - 30px);
+        background: var(--add-border);
+        z-index: 0;
+        transition: background .25s ease;
+    }
+
+    .add-candidate-page .wizard-step:last-child .wizard-step-connector {
+        display: none;
+    }
+
+    .add-candidate-page .wizard-step-text {
+        padding-top: 4px;
+        min-width: 0;
+    }
+
+    .add-candidate-page .wizard-step-title {
+        display: block;
+        color: var(--add-secondary);
+        font-size: 13px;
+        font-weight: 750;
+        line-height: 1.3;
+        margin-bottom: 2px;
+    }
+
+    .add-candidate-page .wizard-step-subtitle {
+        display: block;
+        color: var(--add-muted);
+        font-size: 10.5px;
+        font-weight: 500;
+        line-height: 1.4;
+    }
+
+    /* Active step */
+    .add-candidate-page .wizard-step.is-active {
+        background: #eef2ff;
+    }
+
+    .add-candidate-page .wizard-step.is-active .wizard-step-marker {
+        border-color: var(--add-primary);
+        background: var(--add-primary);
+        color: #fff;
+        box-shadow: 0 0 0 4px rgba(79, 70, 229, .12);
+    }
+
+    .add-candidate-page .wizard-step.is-active .wizard-step-title {
+        color: var(--add-primary-dark);
+    }
+
+    /* Completed step */
+    .add-candidate-page .wizard-step.is-complete .wizard-step-marker {
+        border-color: var(--add-success);
+        background: var(--add-success);
+        color: #fff;
+    }
+
+    .add-candidate-page .wizard-step.is-complete .wizard-step-connector {
+        background: var(--add-success);
+    }
+
+    .add-candidate-page .wizard-step.is-complete .wizard-step-title {
+        color: var(--add-text);
+    }
+
+    /* Wizard content */
+    .add-candidate-page .wizard-content {
+        min-width: 0;
+    }
+
+    .add-candidate-page .wizard-step-panel {
+        display: none;
+        animation: wizardFadeIn .3s ease;
+    }
+
+    .add-candidate-page .wizard-step-panel.is-active {
+        display: block;
+    }
+
+    @keyframes wizardFadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .add-candidate-page .wizard-panel-header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 22px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--add-border);
+    }
+
+    .add-candidate-page .wizard-panel-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        flex: 0 0 44px;
+        border-radius: 12px;
+        background: var(--add-primary-soft);
+        color: var(--add-primary-dark);
+        font-size: 18px;
+    }
+
+    .add-candidate-page .wizard-panel-title {
+        margin: 0;
+        color: var(--add-text);
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: -.3px;
+    }
+
+    .add-candidate-page .wizard-panel-subtitle {
+        margin: 3px 0 0;
+        color: var(--add-muted);
+        font-size: 12px;
+        font-weight: 500;
+    }
+
     .add-candidate-page .form-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 22px
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
     }
 
     .add-candidate-page .field {
@@ -287,7 +509,8 @@
     }
 
     .add-candidate-page .field.autofilled input,
-    .add-candidate-page .field.autofilled textarea {
+    .add-candidate-page .field.autofilled textarea,
+    .add-candidate-page .field.autofilled select {
         border-color: #a5b4fc;
         background: #fafaff
     }
@@ -299,7 +522,8 @@
     }
 
     .add-candidate-page .field.low-confidence input,
-    .add-candidate-page .field.low-confidence textarea {
+    .add-candidate-page .field.low-confidence textarea,
+    .add-candidate-page .field.low-confidence select {
         border-color: #fbbf24;
         background: #fffbeb
     }
@@ -332,13 +556,33 @@
         font-weight: 750
     }
 
-    .add-candidate-page .form-actions {
+    /* ============================================
+       WIZARD NAVIGATION (Prev / Next / Submit)
+       ============================================ */
+    .add-candidate-page .wizard-nav {
         display: flex;
-        justify-content: flex-end;
+        justify-content: space-between;
+        align-items: center;
         gap: 12px;
         margin-top: 28px;
         padding-top: 22px;
-        border-top: 1px solid var(--add-border)
+        border-top: 1px solid var(--add-border);
+    }
+
+    .add-candidate-page .wizard-nav-group {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+
+    .add-candidate-page .wizard-progress-text {
+        color: var(--add-muted);
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .add-candidate-page .wizard-progress-text strong {
+        color: var(--add-primary-dark);
     }
 
     .add-candidate-page .btn {
@@ -372,6 +616,27 @@
         border: 1px solid var(--add-border);
         background: #fff;
         color: var(--add-secondary)
+    }
+
+    .add-candidate-page .btn-light:hover {
+        background: #f8fafc;
+        border-color: #c7d2fe;
+    }
+
+    .add-candidate-page .btn-next {
+        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        color: #fff;
+        box-shadow: 0 5px 14px rgba(79, 70, 229, .2)
+    }
+
+    .add-candidate-page .btn-prev {
+        border: 1px solid var(--add-border);
+        background: #fff;
+        color: var(--add-secondary);
+    }
+
+    .add-candidate-page .btn-prev:hover {
+        background: #f8fafc;
     }
 
     .add-candidate-page .btn:disabled {
@@ -658,6 +923,38 @@
         line-height: 1.6;
     }
 
+    @media(max-width:960px) {
+        .add-candidate-page .wizard-layout {
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        .add-candidate-page .wizard-timeline {
+            position: static;
+            flex-direction: row;
+            overflow-x: auto;
+            padding: 12px;
+            gap: 8px;
+        }
+
+        .add-candidate-page .wizard-step {
+            flex: 0 0 auto;
+            padding: 10px 12px;
+        }
+
+        .add-candidate-page .wizard-step-connector {
+            display: none;
+        }
+
+        .add-candidate-page .wizard-step-text {
+            padding-top: 2px;
+        }
+
+        .add-candidate-page .wizard-step-subtitle {
+            display: none;
+        }
+    }
+
     @media(max-width:760px) {
         .add-candidate-page .form-grid {
             grid-template-columns: 1fr;
@@ -694,6 +991,17 @@
             padding-left: 18px;
             padding-right: 18px;
         }
+
+        .add-candidate-page .wizard-nav {
+            flex-wrap: wrap;
+        }
+
+        .add-candidate-page .wizard-progress-text {
+            order: 3;
+            width: 100%;
+            text-align: center;
+            margin-top: 6px;
+        }
     }
 
     @media(max-width:600px) {
@@ -712,12 +1020,7 @@
             align-items: stretch
         }
 
-        .add-candidate-page .form-actions {
-            flex-wrap: wrap;
-            gap: 10px
-        }
-
-        .add-candidate-page .form-actions .btn {
+        .add-candidate-page .wizard-nav .btn {
             flex: 1 1 140px
         }
 
@@ -736,12 +1039,20 @@
     }
 
     @media(max-width:390px) {
-        .add-candidate-page .form-actions {
+        .add-candidate-page .wizard-nav {
             flex-direction: column
         }
 
-        .add-candidate-page .form-actions .btn {
+        .add-candidate-page .wizard-nav .btn {
             width: 100%
+        }
+
+        .add-candidate-page .wizard-nav-group {
+            width: 100%;
+        }
+
+        .add-candidate-page .wizard-nav-group .btn {
+            flex: 1;
         }
     }
 
@@ -1025,188 +1336,406 @@
 
 
                 <form action="{{ url_for('candidate.add_candidate') }}" method="POST" enctype="multipart/form-data"
-                    id="autoCandidateForm">
+                    id="autoCandidateForm" data-wizard-form>
 
                     <input type="hidden" name="form_mode" value="auto">
 
                     <div class="form-body">
 
-                        <div class="form-grid">
+                        <div class="wizard-layout">
 
-                            <div class="field" data-field="name">
-                                <label for="auto_name">
-                                    Full name <span class="required">*</span>
-                                </label>
-                                <input id="auto_name" name="name" type="text" maxlength="150" required
-                                    placeholder="Enter full name"
-                                    value="{{ auto_form_data.get('name', '') if auto_form_data else '' }}">
-                            </div>
+                            <!-- Timeline Navigation -->
+                            <nav class="wizard-timeline" aria-label="Form steps" data-wizard-timeline>
+                                <button type="button" class="wizard-step is-active" data-step-index="0">
+                                    <span class="wizard-step-marker">1</span>
+                                    <span class="wizard-step-connector"></span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Basic Information</span>
+                                        <span class="wizard-step-subtitle">Name, DOB &amp; NRC</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="wizard-step" data-step-index="1">
+                                    <span class="wizard-step-marker">2</span>
+                                    <span class="wizard-step-connector"></span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Personal Information</span>
+                                        <span class="wizard-step-subtitle">Contact &amp; personal details</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="wizard-step" data-step-index="2">
+                                    <span class="wizard-step-marker">3</span>
+                                    <span class="wizard-step-connector"></span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Job Information</span>
+                                        <span class="wizard-step-subtitle">Branch, position &amp; salary</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="wizard-step" data-step-index="3">
+                                    <span class="wizard-step-marker">4</span>
+                                    <span class="wizard-step-connector"></span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Education &amp; Experience</span>
+                                        <span class="wizard-step-subtitle">Qualifications &amp; training</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="wizard-step" data-step-index="4">
+                                    <span class="wizard-step-marker">5</span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Documents</span>
+                                        <span class="wizard-step-subtitle">CV &amp; attachments</span>
+                                    </span>
+                                </button>
+                            </nav>
 
-                            <div class="field" data-field="phone">
-                                <label for="auto_phone">
-                                    Phone number <span class="required">*</span>
-                                </label>
+                            <!-- Wizard Content -->
+                            <div class="wizard-content" data-wizard-content>
 
-                                <input
-                                    id="auto_phone"
-                                    name="phone"
-                                    type="tel"
-                                    maxlength="11"
-                                    required
-                                    inputmode="numeric"
-                                    pattern="[0-9]{7,11}"
-                                    placeholder="09xxxxxxxxx"
-                                    value="{{ auto_form_data.get('phone', '') if auto_form_data else '' }}"
-                                    oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)"
-                                >
+                                <!-- STEP 1: Basic Information -->
+                                <div class="wizard-step-panel is-active" data-step-panel="0">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-user"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Basic Information</h3>
+                                            <p class="wizard-panel-subtitle">Candidate name, father's name, profile image, date of birth and NRC.</p>
+                                        </div>
+                                    </div>
 
-                                <p class="hint">Numbers only (7–11 digits).</p>
-                            </div>
+                                    <div class="form-grid">
+                                        <div class="field" data-field="name">
+                                            <label for="auto_name">
+                                                Full name <span class="required">*</span>
+                                            </label>
+                                            <input id="auto_name" name="name" type="text" maxlength="150" required
+                                                placeholder="Enter full name"
+                                                value="{{ auto_form_data.get('name', '') if auto_form_data else '' }}">
+                                        </div>
 
-                            <div class="field" data-field="email">
-                                <label for="auto_email">
-                                    Email address <span class="small-note">(Optional)</span>
-                                </label>
-                                <input id="auto_email" name="email" type="email"
-                                    maxlength="255"
-                                    placeholder="candidate@example.com"
-                                    value="{{ auto_form_data.get('email', '') if auto_form_data else '' }}">
-                            </div>
+                                        <div class="field" data-field="father_name">
+                                            <label for="auto_father_name">အဖအမည်</label>
+                                            <input id="auto_father_name" name="father_name" type="text" maxlength="150"
+                                                placeholder="အဖအမည် ထည့်ပါ">
+                                        </div>
 
-                            <div class="field" data-field="nrc">
-                                <label for="auto_nrc">NRC number</label>
-                                <input id="auto_nrc" name="nrc" type="text" maxlength="50"
-                                    placeholder="Enter NRC number"
-                                    value="{{ auto_form_data.get('nrc', '') if auto_form_data else '' }}">
-                            </div>
+                                        <div class="field">
+                                            <label for="auto_profile_image">Profile Image <span class="small-note">(Optional)</span></label>
+                                            <div class="file-wrap">
+                                                <input id="auto_profile_image" name="profile_image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                                                <p class="hint">JPG, JPEG, PNG, WEBP · Maximum 10 MB</p>
+                                            </div>
+                                        </div>
 
-                            <div class="field" data-field="channel">
-                                <label for="auto_channel">
-                                    Channel <span class="required">*</span>
-                                </label>
-                                <input id="auto_channel" name="channel" type="text" maxlength="100" required
-                                    placeholder="e.g. Facebook, JobNet, Referral"
-                                    value="{{ auto_form_data.get('channel', '') if auto_form_data else '' }}">
-                                <p class="hint">How the candidate applied or was sourced</p>
-                            </div>
+                                        <div class="field" data-field="date_of_birth">
+                                            <label for="auto_date_of_birth">မွေးသက္ကရာဇ်</label>
+                                            <input id="auto_date_of_birth" name="date_of_birth" type="date">
+                                        </div>
 
-                            <div class="field" data-field="branch_id">
-                                <label for="auto_branch_id">
-                                    Branch <span class="required">*</span>
-                                </label>
-                                <select id="auto_branch_id" name="branch_id" required>
-                                    <option value="">Select branch</option>
-                                    {% for branch in branches %}
-                                    <option value="{{ branch.id }}" {% if auto_form_data and
-                                        auto_form_data.get('branch_id')|string==branch.id|string %}selected{% endif %}>
-                                        {{ branch.name }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                                {% if not branches %}
-                                <p class="hint">No active branches found.</p>
-                                {% endif %}
-                            </div>
-
-                            <div class="field" data-field="department_id">
-                                <label for="auto_department_id">
-                                    Department <span class="required">*</span>
-                                </label>
-                                <select id="auto_department_id" name="department_id" required>
-                                    <option value="">Select branch first</option>
-                                    {% for department in departments %}
-                                    <option value="{{ department.id }}" data-branch-id="{{ department.branch_id }}" {%
-                                        if auto_form_data and
-                                        auto_form_data.get('department_id')|string==department.id|string %}selected{%
-                                        endif %}>
-                                        {{ department.name }}
-                                        {% if department.short_name %}
-                                        ({{ department.short_name }})
-                                        {% endif %}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                                {% if not departments %}
-                                <p class="hint">No active departments found. Add or activate a department first.</p>
-                                {% endif %}
-                            </div>
-                            <div class="field" data-field="position">
-                                <label for="auto_position_id">
-                                    Position <span class="required">*</span>
-                                </label>
-
-                                <select id="auto_position_id" name="position_id" required>
-                                    <option value="">Select position</option>
-
-                                    {% for position in positions %}
-                                    <option
-                                        value="{{ position.id }}"
-                                        data-department-id="{{ position.department_id }}">
-                                        {{ position.position_name }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="field" data-field="cv_file">
-                                <label for="auto_cv_file">
-                                    CV / Resume <span class="required">*</span>
-                                </label>
-                                <div class="file-wrap">
-                                    <input id="auto_cv_file" name="cv_file" type="file" required
-                                        accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
-                                    <p class="hint" id="auto-cv-file-name">
-                                        PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
-                                    </p>
+                                        <div class="field full" data-field="nrc">
+                                            <label for="auto_nrc">NRC number</label>
+                                            <input id="auto_nrc" name="nrc" type="text" maxlength="50"
+                                                placeholder="Enter NRC number"
+                                                value="{{ auto_form_data.get('nrc', '') if auto_form_data else '' }}">
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div class="field full" data-field="address">
-                                <label for="auto_address">
-                                    Address <span class="small-note">(Optional)</span>
-                                </label>
-                                <textarea id="auto_address" name="address" maxlength="5000"
-                                    placeholder="Enter candidate address if available">{{ auto_form_data.get('address', '') if auto_form_data else '' }}</textarea>
-                            </div>
+                                <!-- STEP 2: Personal Information -->
+                                <div class="wizard-step-panel" data-step-panel="1">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-id-card"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Personal Information</h3>
+                                            <p class="wizard-panel-subtitle">Phone, email, address, marital status, religion, ethnicity, height/weight.</p>
+                                        </div>
+                                    </div>
 
-                            <div class="field full" data-field="additional_data">
-                                <label for="auto_additional_data">
-                                    Additional Information
-                                    <span class="small-note">(Optional)</span>
-                                </label>
-                                <textarea id="auto_additional_data" name="additional_data" maxlength="10000"
-                                    placeholder="Enter any additional candidate information...">{{ auto_form_data.get('additional_data', '') if auto_form_data else '' }}</textarea>
-                            </div>
+                                    <div class="form-grid">
+                                        <div class="field" data-field="phone">
+                                            <label for="auto_phone">
+                                                Phone number <span class="required">*</span>
+                                            </label>
 
-                            <div class="field full" data-field="other_attachment">
-                                <label for="auto_other_attachment">
-                                    Other attachment
-                                    <span class="small-note">(Optional · Multiple files)</span>
-                                </label>
-                                <div class="file-wrap">
-                                    <input id="auto_other_attachment"
-                                        name="other_attachment"
-                                        type="file"
-                                        multiple
-                                        accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
-                                    <p class="hint" id="auto-attachment-file-name">
-                                        PDF, DOC, DOCX, JPEG, JPG, PNG · Multiple files · Maximum 10 MB each
-                                    </p>
+                                            <input
+                                                id="auto_phone"
+                                                name="phone"
+                                                type="tel"
+                                                maxlength="11"
+                                                required
+                                                inputmode="numeric"
+                                                pattern="[0-9]{7,11}"
+                                                placeholder="09xxxxxxxxx"
+                                                value="{{ auto_form_data.get('phone', '') if auto_form_data else '' }}"
+                                                oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)"
+                                            >
+
+                                            <p class="hint">Numbers only (7–11 digits).</p>
+                                        </div>
+
+                                        <div class="field" data-field="email">
+                                            <label for="auto_email">
+                                                Email address <span class="small-note">(Optional)</span>
+                                            </label>
+                                            <input id="auto_email" name="email" type="email"
+                                                maxlength="255"
+                                                placeholder="candidate@example.com"
+                                                value="{{ auto_form_data.get('email', '') if auto_form_data else '' }}">
+                                        </div>
+
+                                        <div class="field full" data-field="address">
+                                            <label for="auto_address">
+                                                Address <span class="small-note">(Optional)</span>
+                                            </label>
+                                            <textarea id="auto_address" name="address" maxlength="5000"
+                                                placeholder="Enter candidate address if available">{{ auto_form_data.get('address', '') if auto_form_data else '' }}</textarea>
+                                        </div>
+
+                                        <div class="field" data-field="marital_status">
+                                            <label for="auto_marital_status">အိမ်ထောင်ရှိ/မရှိ</label>
+                                            <select id="auto_marital_status" name="marital_status">
+                                                <option value="">Select</option>
+                                                <option value="ရှိ">ရှိ</option>
+                                                <option value="မရှိ">မရှိ</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="field" data-field="religion">
+                                            <label for="auto_religion">ကိုးကွယ်သည့်ဘာသာ</label>
+                                            <select id="auto_religion" name="religion">
+                                                <option value="">Select</option>
+                                                <option value="ဗုဒ္ဓဘာသာ">ဗုဒ္ဓဘာသာ</option>
+                                                <option value="ခရစ်ယာန်">ခရစ်ယာန်</option>
+                                                <option value="အစ္စလာမ်">အစ္စလာမ်</option>
+                                                <option value="ဟိန္ဒူ">ဟိန္ဒူ</option>
+                                                <option value="အခြား">အခြား</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="field" data-field="ethnicity">
+                                            <label for="auto_ethnicity">လူမျိုး</label>
+                                            <input id="auto_ethnicity" name="ethnicity" type="text" maxlength="100"
+                                                placeholder="လူမျိုး ထည့်ပါ">
+                                        </div>
+
+                                        <div class="field" data-field="height_weight">
+                                            <label for="auto_height_weight">အရပ် / အလေးချိန်</label>
+                                            <input id="auto_height_weight" name="height_weight" type="text" maxlength="100"
+                                                placeholder="ဥပမာ - 5 ft 6 in / 60 kg">
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
 
+                                <!-- STEP 3: Job Information -->
+                                <div class="wizard-step-panel" data-step-panel="2">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-briefcase"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Job Information</h3>
+                                            <p class="wizard-panel-subtitle">Branch, department, position and expected salary.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-grid">
+                                        <div class="field" data-field="branch_id">
+                                            <label for="auto_branch_id">
+                                                Branch <span class="required">*</span>
+                                            </label>
+                                            <select id="auto_branch_id" name="branch_id" required>
+                                                <option value="">Select branch</option>
+                                                {% for branch in branches %}
+                                                <option value="{{ branch.id }}" {% if auto_form_data and
+                                                    auto_form_data.get('branch_id')|string==branch.id|string %}selected{% endif %}>
+                                                    {{ branch.name }}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                            {% if not branches %}
+                                            <p class="hint">No active branches found.</p>
+                                            {% endif %}
+                                        </div>
+
+                                        <div class="field" data-field="department_id">
+                                            <label for="auto_department_id">
+                                                Department <span class="required">*</span>
+                                            </label>
+                                            <select id="auto_department_id" name="department_id" required>
+                                                <option value="">Select branch first</option>
+                                                {% for department in departments %}
+                                                <option value="{{ department.id }}" data-branch-id="{{ department.branch_id }}" {%
+                                                    if auto_form_data and
+                                                    auto_form_data.get('department_id')|string==department.id|string %}selected{%
+                                                    endif %}>
+                                                    {{ department.name }}
+                                                    {% if department.short_name %}
+                                                    ({{ department.short_name }})
+                                                    {% endif %}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                            {% if not departments %}
+                                            <p class="hint">No active departments found. Add or activate a department first.</p>
+                                            {% endif %}
+                                        </div>
+
+                                        <div class="field" data-field="position">
+                                            <label for="auto_position_id">
+                                                Position <span class="required">*</span>
+                                            </label>
+
+                                            <select id="auto_position_id" name="position_id" required>
+                                                <option value="">Select position</option>
+
+                                                {% for position in positions %}
+                                                <option
+                                                    value="{{ position.id }}"
+                                                    data-department-id="{{ position.department_id }}">
+                                                    {{ position.position_name }}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+
+                                        <div class="field" data-field="expected_salary">
+                                            <label for="auto_expected_salary">Expected Salary</label>
+                                            <input id="auto_expected_salary" name="expected_salary" type="text" maxlength="100"
+                                                placeholder="ဥပမာ - 500,000 MMK">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- STEP 4: Education & Experience -->
+                                <div class="wizard-step-panel" data-step-panel="3">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-graduation-cap"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Education &amp; Experience</h3>
+                                            <p class="wizard-panel-subtitle">Education, work experience and other training.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-grid">
+                                        <div class="field full" data-field="education">
+                                            <label for="auto_education">ပညာအရည်အချင်း</label>
+                                            <input id="auto_education" name="education" type="text" maxlength="255"
+                                                placeholder="ပညာအရည်အချင်း ထည့်ပါ">
+                                        </div>
+
+                                        <div class="field full" data-field="work_experience">
+                                            <label for="auto_work_experience">Work Experience</label>
+                                            <textarea id="auto_work_experience" name="work_experience" maxlength="10000"
+                                                placeholder="လုပ်ငန်းအတွေ့အကြုံများ ထည့်ပါ"></textarea>
+                                        </div>
+
+                                        <div class="field full" data-field="other_trainings">
+                                            <label for="auto_other_trainings">အခြားတက်ရောက်သည့်သင်တန်း</label>
+                                            <textarea id="auto_other_trainings" name="other_trainings" maxlength="10000"
+                                                placeholder="တက်ရောက်ခဲ့သည့် အခြားသင်တန်းများ ထည့်ပါ"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- STEP 5: Documents -->
+                                <div class="wizard-step-panel" data-step-panel="4">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-folder-open"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Documents</h3>
+                                            <p class="wizard-panel-subtitle">Channel, CV, other attachments and additional information.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-grid">
+                                        <div class="field" data-field="channel">
+                                            <label for="auto_channel">
+                                                Channel <span class="required">*</span>
+                                            </label>
+                                            <input id="auto_channel" name="channel" type="text" maxlength="100" required
+                                                placeholder="e.g. Facebook, JobNet, Referral"
+                                                value="{{ auto_form_data.get('channel', '') if auto_form_data else '' }}">
+                                            <p class="hint">How the candidate applied or was sourced</p>
+                                        </div>
+
+                                        <div class="field" data-field="cv_file">
+                                            <label for="auto_cv_file">
+                                                CV / Resume <span class="required">*</span>
+                                            </label>
+                                            <div class="file-wrap">
+                                                <input id="auto_cv_file" name="cv_file" type="file" required
+                                                    accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
+                                                <p class="hint" id="auto-cv-file-name">
+                                                    PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="field full" data-field="other_attachment">
+                                            <label for="auto_other_attachment">
+                                                Other attachment
+                                                <span class="small-note">(Optional · Multiple files)</span>
+                                            </label>
+                                            <div class="file-wrap">
+                                                <input id="auto_other_attachment"
+                                                    name="other_attachment"
+                                                    type="file"
+                                                    multiple
+                                                    accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
+                                                <p class="hint" id="auto-attachment-file-name">
+                                                    PDF, DOC, DOCX, JPEG, JPG, PNG · Multiple files · Maximum 10 MB each
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="field full" data-field="additional_data">
+                                            <label for="auto_additional_data">
+                                                Additional Information
+                                                <span class="small-note">(Optional)</span>
+                                            </label>
+                                            <textarea id="auto_additional_data" name="additional_data" maxlength="10000"
+                                                placeholder="Enter any additional candidate information...">{{ auto_form_data.get('additional_data', '') if auto_form_data else '' }}</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
                         </div>
 
-                        <div class="form-actions">
-                            <button type="reset" class="btn btn-light">
-                                <i class="fa-solid fa-rotate-left"></i>
-                                Clear Form
-                            </button>
+                        <!-- Wizard Navigation -->
+                        <div class="wizard-nav">
+                            <div class="wizard-nav-group">
+                                <button type="button" class="btn btn-prev" data-wizard-prev hidden>
+                                    <i class="fa-solid fa-arrow-left"></i>
+                                    Previous
+                                </button>
+                                <button type="reset" class="btn btn-light" data-wizard-reset>
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                    Clear
+                                </button>
+                            </div>
 
-                            <button type="submit" class="btn btn-submit" {% if not departments %}disabled
-                                title="Create an active department first" {% endif %}>
-                                <i class="fa-solid fa-user-plus"></i>
-                                Save Candidate
-                            </button>
+                            <span class="wizard-progress-text">
+                                Step <strong data-wizard-current>1</strong> of <strong>5</strong>
+                            </span>
+
+                            <div class="wizard-nav-group">
+                                <button type="button" class="btn btn-next" data-wizard-next>
+                                    Next
+                                    <i class="fa-solid fa-arrow-right"></i>
+                                </button>
+
+                                <button type="submit" class="btn btn-submit" data-wizard-submit hidden {% if not departments %}disabled
+                                    title="Create an active department first" {% endif %}>
+                                    <i class="fa-solid fa-user-plus"></i>
+                                    Save Candidate
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </form>
@@ -1216,181 +1745,398 @@
             <!-- MANUAL ENTRY PANEL -->
             <section id="manualPanel" class="mode-panel" hidden>
 
-                <p class="hint" style="margin:0">
+                <p class="hint" style="margin:0 0 8px">
                     Fill in candidate details below, then click
                     <strong>Save Candidate</strong>.
                 </p>
 
                 <form action="{{ url_for('candidate.add_candidate') }}" method="POST" enctype="multipart/form-data"
-                    id="manualCandidateForm">
+                    id="manualCandidateForm" data-wizard-form>
 
                     <input type="hidden" name="form_mode" value="manual">
 
                     <div class="form-body">
 
-                        <div class="form-grid">
+                        <div class="wizard-layout">
 
-                            <div class="field">
-                                <label for="manual_name">
-                                    Full name <span class="required">*</span>
-                                </label>
-                                <input id="manual_name" name="name" type="text" maxlength="150" required
-                                    placeholder="Enter full name"
-                                    value="{{ manual_form_data.get('name', '') if manual_form_data else '' }}">
-                            </div>
+                            <!-- Timeline Navigation -->
+                            <nav class="wizard-timeline" aria-label="Form steps" data-wizard-timeline>
+                                <button type="button" class="wizard-step is-active" data-step-index="0">
+                                    <span class="wizard-step-marker">1</span>
+                                    <span class="wizard-step-connector"></span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Basic Information</span>
+                                        <span class="wizard-step-subtitle">Name, DOB &amp; NRC</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="wizard-step" data-step-index="1">
+                                    <span class="wizard-step-marker">2</span>
+                                    <span class="wizard-step-connector"></span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Personal Information</span>
+                                        <span class="wizard-step-subtitle">Contact &amp; personal details</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="wizard-step" data-step-index="2">
+                                    <span class="wizard-step-marker">3</span>
+                                    <span class="wizard-step-connector"></span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Job Information</span>
+                                        <span class="wizard-step-subtitle">Branch, position &amp; salary</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="wizard-step" data-step-index="3">
+                                    <span class="wizard-step-marker">4</span>
+                                    <span class="wizard-step-connector"></span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Education &amp; Experience</span>
+                                        <span class="wizard-step-subtitle">Qualifications &amp; training</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="wizard-step" data-step-index="4">
+                                    <span class="wizard-step-marker">5</span>
+                                    <span class="wizard-step-text">
+                                        <span class="wizard-step-title">Documents</span>
+                                        <span class="wizard-step-subtitle">CV &amp; attachments</span>
+                                    </span>
+                                </button>
+                            </nav>
 
-                            <div class="field">
-                                <label for="manual_phone">
-                                    Phone number <span class="required">*</span>
-                                </label>
-                                <input id="manual_phone" name="phone" type="tel" maxlength="15" required inputmode="tel"
-                                    pattern="[+0-9()\- ]{7,15}" placeholder="09xxxxxxxxx"
-                                    value="{{ manual_form_data.get('phone', '') if manual_form_data else '' }}">
-                                <p class="hint">Use 7–15 digits; country code is allowed.</p>
-                            </div>
+                            <!-- Wizard Content -->
+                            <div class="wizard-content" data-wizard-content>
 
-                            <div class="field">
-                                <label for="manual_email">
-                                    Email address <span class="small-note">(Optional)</span>
-                                </label>
-                                <input id="manual_email" name="email" type="email"
-                                    maxlength="255"
-                                    placeholder="candidate@example.com"
-                                    value="{{ manual_form_data.get('email', '') if manual_form_data else '' }}">
-                            </div>
+                                <!-- STEP 1: Basic Information -->
+                                <div class="wizard-step-panel is-active" data-step-panel="0">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-user"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Basic Information</h3>
+                                            <p class="wizard-panel-subtitle">Candidate name, father's name, profile image, date of birth and NRC.</p>
+                                        </div>
+                                    </div>
 
-                            <div class="field">
-                                <label for="manual_nrc">NRC number</label>
-                                <input id="manual_nrc" name="nrc" type="text" maxlength="50"
-                                    placeholder="Enter NRC number"
-                                    value="{{ manual_form_data.get('nrc', '') if manual_form_data else '' }}">
-                            </div>
+                                    <div class="form-grid">
+                                        <div class="field" data-field="name">
+                                            <label for="manual_name">
+                                                Full name <span class="required">*</span>
+                                            </label>
+                                            <input id="manual_name" name="name" type="text" maxlength="150" required
+                                                placeholder="Enter full name"
+                                                value="{{ manual_form_data.get('name', '') if manual_form_data else '' }}">
+                                        </div>
 
-                            <div class="field">
-                                <label for="manual_channel">
-                                    Channel <span class="required">*</span>
-                                </label>
-                                <input id="manual_channel" name="channel" type="text" maxlength="100" required
-                                    placeholder="e.g. Facebook, JobNet, Referral"
-                                    value="{{ manual_form_data.get('channel', '') if manual_form_data else '' }}">
-                            </div>
+                                        <div class="field" data-field="father_name">
+                                            <label for="manual_father_name">အဖအမည်</label>
+                                            <input id="manual_father_name" name="father_name" type="text" maxlength="150"
+                                                placeholder="အဖအမည် ထည့်ပါ">
+                                        </div>
 
-                            <div class="field">
-                                <label for="manual_branch_id">
-                                    Branch <span class="required">*</span>
-                                </label>
-                                <select id="manual_branch_id" name="branch_id" required>
-                                    <option value="">Select branch</option>
-                                    {% for branch in branches %}
-                                    <option value="{{ branch.id }}" {% if manual_form_data and
-                                        manual_form_data.get('branch_id')|string==branch.id|string %}selected{% endif
-                                        %}>
-                                        {{ branch.name }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
+                                        <div class="field">
+                                            <label for="manual_profile_image">Profile Image <span class="small-note">(Optional)</span></label>
+                                            <div class="file-wrap">
+                                                <input id="manual_profile_image" name="profile_image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                                                <p class="hint">JPG, JPEG, PNG, WEBP · Maximum 10 MB</p>
+                                            </div>
+                                        </div>
 
-                            <div class="field">
-                                <label for="manual_department_id">
-                                    Department <span class="required">*</span>
-                                </label>
-                                <select id="manual_department_id" name="department_id" required>
-                                    <option value="">Select branch first</option>
-                                    {% for department in departments %}
-                                    <option value="{{ department.id }}" data-branch-id="{{ department.branch_id }}" {%
-                                        if manual_form_data and
-                                        manual_form_data.get('department_id')|string==department.id|string %}selected{%
-                                        endif %}>
-                                        {{ department.name }}
-                                        {% if department.short_name %}
-                                        ({{ department.short_name }})
-                                        {% endif %}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                                {% if not departments %}
-                                <p class="hint">No active departments found. Add or activate a department first.</p>
-                                {% endif %}
-                            </div>
+                                        <div class="field" data-field="date_of_birth">
+                                            <label for="manual_date_of_birth">မွေးသက္ကရာဇ်</label>
+                                            <input id="manual_date_of_birth" name="date_of_birth" type="date">
+                                        </div>
 
-                            <div class="field" data-field="position">
-                                <label for="manual_position_id">
-                                    Position <span class="required">*</span>
-                                </label>
-
-                                <select id="manual_position_id" name="position_id" required>
-                                    <option value="">Select position</option>
-
-                                    {% for position in positions %}
-                                    <option
-                                        value="{{ position.id }}"
-                                        data-department-id="{{ position.department_id }}">
-                                        {{ position.position_name }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="field">
-                                <label for="manual_cv_file">
-                                    CV / Resume <span class="required">*</span>
-                                </label>
-                                <div class="file-wrap">
-                                    <input id="manual_cv_file" name="cv_file" type="file" required
-                                        accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
-                                    <p class="hint" id="manual-cv-file-name">
-                                        PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
-                                    </p>
+                                        <div class="field full" data-field="nrc">
+                                            <label for="manual_nrc">NRC number</label>
+                                            <input id="manual_nrc" name="nrc" type="text" maxlength="50"
+                                                placeholder="Enter NRC number"
+                                                value="{{ manual_form_data.get('nrc', '') if manual_form_data else '' }}">
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div class="field full">
-                                <label for="manual_address">
-                                    Address <span class="small-note">(Optional)</span>
-                                </label>
-                                <textarea id="manual_address" name="address" maxlength="5000"
-                                    placeholder="Enter candidate address if available">{{ manual_form_data.get('address', '') if manual_form_data else '' }}</textarea>
-                            </div>
+                                <!-- STEP 2: Personal Information -->
+                                <div class="wizard-step-panel" data-step-panel="1">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-id-card"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Personal Information</h3>
+                                            <p class="wizard-panel-subtitle">Phone, email, address, marital status, religion, ethnicity, height/weight.</p>
+                                        </div>
+                                    </div>
 
-                            <div class="field full" data-field="additional_data">
-                                <label for="manual_additional_data">
-                                    Additional Information
-                                    <span class="small-note">(Optional)</span>
-                                </label>
-                                <textarea id="manual_additional_data" name="additional_data" maxlength="10000"
-                                    placeholder="Enter any additional candidate information...">{{ manual_form_data.get('additional_data', '') if manual_form_data else '' }}</textarea>
-                            </div>
+                                    <div class="form-grid">
+                                        <div class="field" data-field="phone">
+                                            <label for="manual_phone">
+                                                Phone number <span class="required">*</span>
+                                            </label>
+                                            <input id="manual_phone" name="phone" type="tel" maxlength="15" required inputmode="tel"
+                                                pattern="[+0-9()\- ]{7,15}" placeholder="09xxxxxxxxx"
+                                                value="{{ manual_form_data.get('phone', '') if manual_form_data else '' }}">
+                                            <p class="hint">Use 7–15 digits; country code is allowed.</p>
+                                        </div>
 
-                            <div class="field full">
-                                <label for="manual_other_attachment">
-                                    Other attachment
-                                    <span class="small-note">(Optional · Multiple files)</span>
-                                </label>
-                                <div class="file-wrap">
-                                    <input id="manual_other_attachment"
-                                        name="other_attachment"
-                                        type="file"
-                                        multiple
-                                        accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
-                                    <p class="hint" id="manual-attachment-file-name">
-                                        PDF, DOC, DOCX, JPEG, JPG, PNG · Multiple files · Maximum 10 MB each
-                                    </p>
+                                        <div class="field" data-field="email">
+                                            <label for="manual_email">
+                                                Email address <span class="small-note">(Optional)</span>
+                                            </label>
+                                            <input id="manual_email" name="email" type="email"
+                                                maxlength="255"
+                                                placeholder="candidate@example.com"
+                                                value="{{ manual_form_data.get('email', '') if manual_form_data else '' }}">
+                                        </div>
+
+                                        <div class="field full" data-field="address">
+                                            <label for="manual_address">
+                                                Address <span class="small-note">(Optional)</span>
+                                            </label>
+                                            <textarea id="manual_address" name="address" maxlength="5000"
+                                                placeholder="Enter candidate address if available">{{ manual_form_data.get('address', '') if manual_form_data else '' }}</textarea>
+                                        </div>
+
+                                        <div class="field" data-field="marital_status">
+                                            <label for="manual_marital_status">အိမ်ထောင်ရှိ/မရှိ</label>
+                                            <select id="manual_marital_status" name="marital_status">
+                                                <option value="">Select</option>
+                                                <option value="ရှိ">ရှိ</option>
+                                                <option value="မရှိ">မရှိ</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="field" data-field="religion">
+                                            <label for="manual_religion">ကိုးကွယ်သည့်ဘာသာ</label>
+                                            <select id="manual_religion" name="religion">
+                                                <option value="">Select</option>
+                                                <option value="ဗုဒ္ဓဘာသာ">ဗုဒ္ဓဘာသာ</option>
+                                                <option value="ခရစ်ယာန်">ခရစ်ယာန်</option>
+                                                <option value="အစ္စလာမ်">အစ္စလာမ်</option>
+                                                <option value="ဟိန္ဒူ">ဟိန္ဒူ</option>
+                                                <option value="အခြား">အခြား</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="field" data-field="ethnicity">
+                                            <label for="manual_ethnicity">လူမျိုး</label>
+                                            <input id="manual_ethnicity" name="ethnicity" type="text" maxlength="100"
+                                                placeholder="လူမျိုး ထည့်ပါ">
+                                        </div>
+
+                                        <div class="field" data-field="height_weight">
+                                            <label for="manual_height_weight">အရပ် / အလေးချိန်</label>
+                                            <input id="manual_height_weight" name="height_weight" type="text" maxlength="100"
+                                                placeholder="ဥပမာ - 5 ft 6 in / 60 kg">
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
 
+                                <!-- STEP 3: Job Information -->
+                                <div class="wizard-step-panel" data-step-panel="2">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-briefcase"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Job Information</h3>
+                                            <p class="wizard-panel-subtitle">Branch, department, position and expected salary.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-grid">
+                                        <div class="field" data-field="branch_id">
+                                            <label for="manual_branch_id">
+                                                Branch <span class="required">*</span>
+                                            </label>
+                                            <select id="manual_branch_id" name="branch_id" required>
+                                                <option value="">Select branch</option>
+                                                {% for branch in branches %}
+                                                <option value="{{ branch.id }}" {% if manual_form_data and
+                                                    manual_form_data.get('branch_id')|string==branch.id|string %}selected{% endif
+                                                    %}>
+                                                    {{ branch.name }}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+
+                                        <div class="field" data-field="department_id">
+                                            <label for="manual_department_id">
+                                                Department <span class="required">*</span>
+                                            </label>
+                                            <select id="manual_department_id" name="department_id" required>
+                                                <option value="">Select branch first</option>
+                                                {% for department in departments %}
+                                                <option value="{{ department.id }}" data-branch-id="{{ department.branch_id }}" {%
+                                                    if manual_form_data and
+                                                    manual_form_data.get('department_id')|string==department.id|string %}selected{%
+                                                    endif %}>
+                                                    {{ department.name }}
+                                                    {% if department.short_name %}
+                                                    ({{ department.short_name }})
+                                                    {% endif %}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                            {% if not departments %}
+                                            <p class="hint">No active departments found. Add or activate a department first.</p>
+                                            {% endif %}
+                                        </div>
+
+                                        <div class="field" data-field="position">
+                                            <label for="manual_position_id">
+                                                Position <span class="required">*</span>
+                                            </label>
+
+                                            <select id="manual_position_id" name="position_id" required>
+                                                <option value="">Select position</option>
+
+                                                {% for position in positions %}
+                                                <option
+                                                    value="{{ position.id }}"
+                                                    data-department-id="{{ position.department_id }}">
+                                                    {{ position.position_name }}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+
+                                        <div class="field" data-field="expected_salary">
+                                            <label for="manual_expected_salary">Expected Salary</label>
+                                            <input id="manual_expected_salary" name="expected_salary" type="text" maxlength="100"
+                                                placeholder="ဥပမာ - 500,000 MMK">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- STEP 4: Education & Experience -->
+                                <div class="wizard-step-panel" data-step-panel="3">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-graduation-cap"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Education &amp; Experience</h3>
+                                            <p class="wizard-panel-subtitle">Education, work experience and other training.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-grid">
+                                        <div class="field full" data-field="education">
+                                            <label for="manual_education">ပညာအရည်အချင်း</label>
+                                            <input id="manual_education" name="education" type="text" maxlength="255"
+                                                placeholder="ပညာအရည်အချင်း ထည့်ပါ">
+                                        </div>
+
+                                        <div class="field full" data-field="work_experience">
+                                            <label for="manual_work_experience">Work Experience</label>
+                                            <textarea id="manual_work_experience" name="work_experience" maxlength="10000"
+                                                placeholder="လုပ်ငန်းအတွေ့အကြုံများ ထည့်ပါ"></textarea>
+                                        </div>
+
+                                        <div class="field full" data-field="other_trainings">
+                                            <label for="manual_other_trainings">အခြားတက်ရောက်သည့်သင်တန်း</label>
+                                            <textarea id="manual_other_trainings" name="other_trainings" maxlength="10000"
+                                                placeholder="တက်ရောက်ခဲ့သည့် အခြားသင်တန်းများ ထည့်ပါ"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- STEP 5: Documents -->
+                                <div class="wizard-step-panel" data-step-panel="4">
+                                    <div class="wizard-panel-header">
+                                        <span class="wizard-panel-icon">
+                                            <i class="fa-solid fa-folder-open"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="wizard-panel-title">Documents</h3>
+                                            <p class="wizard-panel-subtitle">Channel, CV, other attachments and additional information.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-grid">
+                                        <div class="field" data-field="channel">
+                                            <label for="manual_channel">
+                                                Channel <span class="required">*</span>
+                                            </label>
+                                            <input id="manual_channel" name="channel" type="text" maxlength="100" required
+                                                placeholder="e.g. Facebook, JobNet, Referral"
+                                                value="{{ manual_form_data.get('channel', '') if manual_form_data else '' }}">
+                                        </div>
+
+                                        <div class="field" data-field="cv_file">
+                                            <label for="manual_cv_file">
+                                                CV / Resume <span class="required">*</span>
+                                            </label>
+                                            <div class="file-wrap">
+                                                <input id="manual_cv_file" name="cv_file" type="file" required
+                                                    accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
+                                                <p class="hint" id="manual-cv-file-name">
+                                                    PDF, DOC, DOCX, JPEG, JPG, PNG · Maximum 10 MB
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="field full" data-field="other_attachment">
+                                            <label for="manual_other_attachment">
+                                                Other attachment
+                                                <span class="small-note">(Optional · Multiple files)</span>
+                                            </label>
+                                            <div class="file-wrap">
+                                                <input id="manual_other_attachment"
+                                                    name="other_attachment"
+                                                    type="file"
+                                                    multiple
+                                                    accept=".pdf,.doc,.docx,.jpeg,.jpg,.png">
+                                                <p class="hint" id="manual-attachment-file-name">
+                                                    PDF, DOC, DOCX, JPEG, JPG, PNG · Multiple files · Maximum 10 MB each
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="field full" data-field="additional_data">
+                                            <label for="manual_additional_data">
+                                                Additional Information
+                                                <span class="small-note">(Optional)</span>
+                                            </label>
+                                            <textarea id="manual_additional_data" name="additional_data" maxlength="10000"
+                                                placeholder="Enter any additional candidate information...">{{ manual_form_data.get('additional_data', '') if manual_form_data else '' }}</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
                         </div>
 
-                        <div class="form-actions">
-                            <button type="reset" class="btn btn-light">
-                                <i class="fa-solid fa-rotate-left"></i>
-                                Clear form
-                            </button>
+                        <!-- Wizard Navigation -->
+                        <div class="wizard-nav">
+                            <div class="wizard-nav-group">
+                                <button type="button" class="btn btn-prev" data-wizard-prev hidden>
+                                    <i class="fa-solid fa-arrow-left"></i>
+                                    Previous
+                                </button>
+                                <button type="reset" class="btn btn-light" data-wizard-reset>
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                    Clear
+                                </button>
+                            </div>
 
-                            <button type="submit" class="btn btn-submit" {% if not departments %}disabled
-                                title="Create an active department first" {% endif %}>
-                                <i class="fa-solid fa-user-plus"></i>
-                                Save Candidate
-                            </button>
+                            <span class="wizard-progress-text">
+                                Step <strong data-wizard-current>1</strong> of <strong>5</strong>
+                            </span>
+
+                            <div class="wizard-nav-group">
+                                <button type="button" class="btn btn-next" data-wizard-next>
+                                    Next
+                                    <i class="fa-solid fa-arrow-right"></i>
+                                </button>
+
+                                <button type="submit" class="btn btn-submit" data-wizard-submit hidden {% if not departments %}disabled
+                                    title="Create an active department first" {% endif %}>
+                                    <i class="fa-solid fa-user-plus"></i>
+                                    Save Candidate
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </form>
@@ -1659,6 +2405,126 @@
         });
 
         // -----------------------------------------
+        // DATE NORMALIZATION
+        // Accepts many date formats and converts to YYYY-MM-DD
+        // -----------------------------------------
+
+        function normalizeDate(value) {
+            if (!value) return null;
+
+            const trimmed = String(value).trim();
+
+            // Already YYYY-MM-DD
+            if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+                const [y, m, d] = trimmed.split('-').map(Number);
+                const test = new Date(y, m - 1, d);
+                if (
+                    test.getFullYear() === y &&
+                    test.getMonth() === m - 1 &&
+                    test.getDate() === d
+                ) {
+                    return trimmed;
+                }
+                return null;
+            }
+
+            // DD/MM/YYYY or MM/DD/YYYY
+            const slashMatch = trimmed.match(
+                /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/
+            );
+            if (slashMatch) {
+                let [, a, b, y] = slashMatch.map(Number);
+                let day, month;
+                if (a > 12) {
+                    day = a;
+                    month = b;
+                } else if (b > 12) {
+                    month = a;
+                    day = b;
+                } else {
+                    // Ambiguous — default DD/MM/YYYY (Myanmar convention)
+                    day = a;
+                    month = b;
+                }
+                const yyyy = String(y).padStart(4, '0');
+                const mm = String(month).padStart(2, '0');
+                const dd = String(day).padStart(2, '0');
+                const result = `${yyyy}-${mm}-${dd}`;
+
+                const test = new Date(y, month - 1, day);
+                if (
+                    test.getFullYear() === y &&
+                    test.getMonth() === month - 1 &&
+                    test.getDate() === day
+                ) {
+                    return result;
+                }
+                return null;
+            }
+
+            // Month name formats: "12 May 1995", "May 12, 1995"
+            const monthNames = {
+                jan: 1, january: 1,
+                feb: 2, february: 2,
+                mar: 3, march: 3,
+                apr: 4, april: 4,
+                may: 5,
+                jun: 6, june: 6,
+                jul: 7, july: 7,
+                aug: 8, august: 8,
+                sep: 9, sept: 9, september: 9,
+                oct: 10, october: 10,
+                nov: 11, november: 11,
+                dec: 12, december: 12,
+            };
+
+            const monthNamePattern = trimmed.match(
+                /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/
+            );
+            if (monthNamePattern) {
+                const day = Number(monthNamePattern[1]);
+                const monthKey = monthNamePattern[2].toLowerCase();
+                const y = Number(monthNamePattern[3]);
+                const month = monthNames[monthKey];
+
+                if (month) {
+                    const test = new Date(y, month - 1, day);
+                    if (test.getDate() === day) {
+                        return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    }
+                }
+            }
+
+            const monthNamePattern2 = trimmed.match(
+                /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/
+            );
+            if (monthNamePattern2) {
+                const monthKey = monthNamePattern2[1].toLowerCase();
+                const day = Number(monthNamePattern2[2]);
+                const y = Number(monthNamePattern2[3]);
+                const month = monthNames[monthKey];
+
+                if (month) {
+                    const test = new Date(y, month - 1, day);
+                    if (test.getDate() === day) {
+                        return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    }
+                }
+            }
+
+            // Fallback: native Date parsing
+            const nativeDate = new Date(trimmed);
+            if (!isNaN(nativeDate.getTime())) {
+                const y = nativeDate.getFullYear();
+                const m = String(nativeDate.getMonth() + 1).padStart(2, '0');
+                const d = String(nativeDate.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+
+            return null;
+        }
+
+        // -----------------------------------------
         // AUTO-FILL FIELD MAPPING
         // -----------------------------------------
 
@@ -1679,7 +2545,38 @@
 
             if (!input || input.type === 'file') return false;
 
-            input.value = String(value).trim();
+            let normalizedValue = String(value).trim();
+
+            // Special handling for date input (YYYY-MM-DD only)
+            if (input.type === 'date') {
+                const parsed = normalizeDate(normalizedValue);
+                if (!parsed) return false;
+                normalizedValue = parsed;
+            }
+
+            // Special handling for <select> (value must match an <option>)
+            if (input.tagName === 'SELECT') {
+                const options = Array.from(input.options);
+                const exactMatch = options.find(
+                    opt => opt.value.trim() === normalizedValue
+                );
+
+                if (exactMatch) {
+                    normalizedValue = exactMatch.value;
+                } else {
+                    // Case-insensitive fallback
+                    const fuzzyMatch = options.find(
+                        opt => opt.value.trim().toLowerCase() ===
+                            normalizedValue.toLowerCase()
+                    );
+
+                    if (!fuzzyMatch) return false;
+
+                    normalizedValue = fuzzyMatch.value;
+                }
+            }
+
+            input.value = normalizedValue;
 
             input.closest('.field')?.classList.add('autofilled');
 
@@ -1693,30 +2590,42 @@
         function applyFields(fields) {
             let count = 0;
 
-            [
+            // All fields we want to auto-fill from CV extraction
+            const extractableFields = [
+                // Existing
                 'name',
                 'phone',
                 'email',
                 'nrc',
-                'address'
-            ].forEach(key => {
+                'address',
+
+                // New
+                'father_name',
+                'date_of_birth',
+                'marital_status',
+                'religion',
+                'ethnicity',
+                'height_weight',
+                'expected_salary',
+                'education',
+                'work_experience',
+                'other_trainings',
+            ];
+
+            extractableFields.forEach(key => {
                 if (setFormField(autoForm, key, fields[key])) {
                     count++;
                 }
             });
 
+            // Channel is always set when extracting from CV
             if (setFormField(autoForm, 'channel', 'CV Upload')) {
                 count++;
             }
 
+            // Low-confidence highlight
             if (fields.confidence === 'low') {
-                [
-                    'name',
-                    'phone',
-                    'email',
-                    'nrc',
-                    'address'
-                ].forEach(key => {
+                extractableFields.forEach(key => {
                     autoForm.querySelector(
                         '[data-field="' + key + '"]'
                     )?.classList.add('low-confidence');
@@ -2317,7 +3226,7 @@
                 }
             }
 
-            
+
             // Branch validation
             const branch = form.querySelector(
                 'select[name="branch_id"]'
@@ -2490,6 +3399,183 @@
         }
 
         // -----------------------------------------
+        // WIZARD CONTROLLER
+        // -----------------------------------------
+
+        function initWizard(form) {
+            if (!form) return null;
+
+            const timeline = form.querySelector('[data-wizard-timeline]');
+            const panels = form.querySelectorAll('[data-step-panel]');
+            const steps = form.querySelectorAll('.wizard-step');
+            const prevBtn = form.querySelector('[data-wizard-prev]');
+            const nextBtn = form.querySelector('[data-wizard-next]');
+            const submitBtn = form.querySelector('[data-wizard-submit]');
+            const currentLabel = form.querySelector('[data-wizard-current]');
+
+            if (!timeline || !panels.length) return null;
+
+            const totalSteps = panels.length;
+            let currentStep = 0;
+
+            function updateUI() {
+                // Update step markers
+                steps.forEach((step, idx) => {
+                    step.classList.toggle('is-active', idx === currentStep);
+                    step.classList.toggle('is-complete', idx < currentStep);
+                    step.setAttribute('aria-current', idx === currentStep ? 'step' : 'false');
+                });
+
+                // Update panels
+                panels.forEach((panel, idx) => {
+                    panel.classList.toggle('is-active', idx === currentStep);
+                });
+
+                // Update buttons
+                if (prevBtn) prevBtn.hidden = currentStep === 0;
+                if (nextBtn) nextBtn.hidden = currentStep === totalSteps - 1;
+                if (submitBtn) submitBtn.hidden = currentStep !== totalSteps - 1;
+
+                // Update label
+                if (currentLabel) {
+                    currentLabel.textContent = currentStep + 1;
+                }
+
+                // Scroll active panel into view on mobile
+                if (window.innerWidth <= 960) {
+                    const activePanel = panels[currentStep];
+                    if (activePanel) {
+                        activePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                }
+            }
+
+            function goToStep(index) {
+                if (index < 0 || index >= totalSteps) return;
+                currentStep = index;
+                updateUI();
+            }
+
+            function validateCurrentStep() {
+                const panel = panels[currentStep];
+                if (!panel) return true;
+
+                // Clear previous errors in this panel only
+                panel.querySelectorAll('.field').forEach(field => {
+                    field.classList.remove('has-error');
+                    field.querySelectorAll('.field-error-message').forEach(err => err.remove());
+                });
+
+                let firstInvalid = null;
+                const requiredFields = panel.querySelectorAll(
+                    'input[required], select[required], textarea[required]'
+                );
+
+                requiredFields.forEach(input => {
+                    if (input.disabled || input.type === 'hidden') return;
+
+                    let message = '';
+
+                    if (input.type === 'file') {
+                        if (!input.files || !input.files.length) {
+                            message = 'Please select this required file.';
+                        }
+                    } else {
+                        if (!input.value.trim()) {
+                            message = 'This field is required. Please fill it in.';
+                        } else if (!input.checkValidity()) {
+                            message = input.validationMessage || 'Please enter a valid value.';
+                        }
+                    }
+
+                    if (message) {
+                        showFieldError(input, message);
+                        if (!firstInvalid) firstInvalid = input;
+                    }
+                });
+
+                // Phone-specific validation
+                const phone = panel.querySelector('input[name="phone"]');
+                if (phone && phone.value.trim()) {
+                    validatePhone(phone);
+                    if (!phone.checkValidity()) {
+                        showFieldError(phone, phone.validationMessage || 'Phone number must contain 7–15 digits.');
+                        if (!firstInvalid) firstInvalid = phone;
+                    }
+                }
+
+                if (firstInvalid) {
+                    firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    setTimeout(() => firstInvalid.focus({ preventScroll: true }), 300);
+                    return false;
+                }
+
+                return true;
+            }
+
+            // Click on step marker to navigate
+            steps.forEach((step, idx) => {
+                step.addEventListener('click', () => {
+                    // Allow going back freely; going forward must validate
+                    if (idx <= currentStep) {
+                        goToStep(idx);
+                    } else {
+                        // Validate current step before moving forward
+                        if (validateCurrentStep()) {
+                            goToStep(idx);
+                        }
+                    }
+                });
+            });
+
+            if (prevBtn) {
+                prevBtn.addEventListener('click', () => {
+                    goToStep(currentStep - 1);
+                });
+            }
+
+            if (nextBtn) {
+                nextBtn.addEventListener('click', () => {
+                    if (validateCurrentStep()) {
+                        goToStep(currentStep + 1);
+                    }
+                });
+            }
+
+            // Reset to step 1
+            const resetBtn = form.querySelector('[data-wizard-reset]');
+            if (resetBtn) {
+                resetBtn.addEventListener('click', () => {
+                    setTimeout(() => goToStep(0), 0);
+                });
+            }
+
+            // Initial state
+            updateUI();
+
+            return {
+                goToStep,
+                getCurrentStep: () => currentStep,
+                reset: () => goToStep(0)
+            };
+        }
+
+        const autoWizard = initWizard(autoForm);
+        const manualWizard = initWizard(manualForm);
+
+        // When mode switches, reset wizard to step 1
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                if (tab.dataset.mode === 'auto' && autoWizard) {
+                    autoWizard.reset();
+                }
+                if (tab.dataset.mode === 'manual' && manualWizard) {
+                    manualWizard.reset();
+                }
+            });
+        });
+
+        // -----------------------------------------
         // CLEAR FORM COMPLETELY
         // -----------------------------------------
 
@@ -2556,7 +3642,7 @@
             clearFormErrors();
         }
 
-                // -----------------------------------------
+        // -----------------------------------------
         // DUPLICATE MODAL — DYNAMIC RENDER
         // -----------------------------------------
 
@@ -2564,20 +3650,6 @@
             const div = document.createElement('div');
             div.textContent = String(value ?? '');
             return div.innerHTML;
-        }
-
-        function hideDuplicateModal() {
-            const modal = document.getElementById('duplicateModal');
-
-            if (!modal) return;
-
-            modal.classList.remove('show');
-            modal.style.display = 'none';
-            modal.style.pointerEvents = 'none';
-            modal.setAttribute('aria-hidden', 'true');
-
-            document.body.style.overflow = '';
-            document.body.style.pointerEvents = '';
         }
 
         function renderDuplicateModal(duplicates) {
@@ -2823,6 +3895,17 @@
                     if (input) {
                         showFieldError(input, message);
                         if (!firstInvalid) firstInvalid = input;
+
+                        // Jump to the step that contains this field
+                        const panel = input.closest('[data-step-panel]');
+                        if (panel && form.dataset.wizardForm !== undefined) {
+                            const panels = form.querySelectorAll('[data-step-panel]');
+                            const stepIdx = Array.from(panels).indexOf(panel);
+                            const wizard = form === autoForm ? autoWizard : manualWizard;
+                            if (wizard && stepIdx >= 0) {
+                                wizard.goToStep(stepIdx);
+                            }
+                        }
                     }
 
                     break;
@@ -2830,14 +3913,16 @@
             });
 
             if (firstInvalid) {
-                firstInvalid.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'center'
-                });
-
                 setTimeout(() => {
-                    firstInvalid.focus({ preventScroll: true });
-                }, 350);
+                    firstInvalid.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center'
+                    });
+
+                    setTimeout(() => {
+                        firstInvalid.focus({ preventScroll: true });
+                    }, 350);
+                }, 100);
             }
         }
 
@@ -2852,7 +3937,76 @@
             form.addEventListener('submit', async function (event) {
                 event.preventDefault();
 
-                if (!prepareSubmit(form)) {
+                // Validate all steps, not just the visible one
+                // (since the wizard is multi-step, we need to check everything)
+                const allPanels = form.querySelectorAll('[data-step-panel]');
+                let allValid = true;
+
+                allPanels.forEach(panel => {
+                    panel.querySelectorAll('.field').forEach(field => {
+                        field.classList.remove('has-error');
+                        field.querySelectorAll('.field-error-message').forEach(err => err.remove());
+                    });
+
+                    const requiredFields = panel.querySelectorAll(
+                        'input[required], select[required], textarea[required]'
+                    );
+
+                    requiredFields.forEach(input => {
+                        if (input.disabled || input.type === 'hidden') return;
+
+                        let message = '';
+                        if (input.type === 'file') {
+                            if (!input.files || !input.files.length) {
+                                message = 'Please select this required file.';
+                            }
+                        } else {
+                            if (!input.value.trim()) {
+                                message = 'This field is required. Please fill it in.';
+                            } else if (!input.checkValidity()) {
+                                message = input.validationMessage || 'Please enter a valid value.';
+                            }
+                        }
+
+                        if (message) {
+                            showFieldError(input, message);
+                            if (allValid) {
+                                // Jump to the step of the first invalid field
+                                const panelsArr = Array.from(allPanels);
+                                const idx = panelsArr.indexOf(panel);
+                                const wizard = form === autoForm ? autoWizard : manualWizard;
+                                if (wizard && idx >= 0) wizard.goToStep(idx);
+                                setTimeout(() => {
+                                    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                    setTimeout(() => input.focus({ preventScroll: true }), 300);
+                                }, 100);
+                            }
+                            allValid = false;
+                        }
+                    });
+                });
+
+                // Extra phone validation
+                const phone = form.querySelector('input[name="phone"]');
+                if (phone && phone.value.trim()) {
+                    validatePhone(phone);
+                    if (!phone.checkValidity()) {
+                        showFieldError(phone, phone.validationMessage || 'Phone number must contain 7–15 digits.');
+                        const panel = phone.closest('[data-step-panel]');
+                        const panelsArr = Array.from(allPanels);
+                        const idx = panelsArr.indexOf(panel);
+                        const wizard = form === autoForm ? autoWizard : manualWizard;
+                        if (wizard && idx >= 0) wizard.goToStep(idx);
+                        allValid = false;
+                    }
+                }
+
+                if (!allValid) {
+                    showStatus(
+                        'error',
+                        'Please complete all required fields highlighted in red.',
+                        false
+                    );
                     return;
                 }
 

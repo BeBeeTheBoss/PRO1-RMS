@@ -189,20 +189,21 @@ ALLOWED_EXTENSIONS = {
     "jpg",
     "jpeg",
     "png",
+    "webp",
 }
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB per file
 
 
 def get_upload_root():
-    """Use the existing upload location: app/uploads/."""
+    """app/uploads/ ကို အသုံးပြုသည်။"""
     root = Path(current_app.root_path) / "uploads"
 
     (root / "cv").mkdir(parents=True, exist_ok=True)
     (root / "attachments").mkdir(parents=True, exist_ok=True)
+    (root / "profile_images").mkdir(parents=True, exist_ok=True)   # ← အသစ်
 
     return root
-
 
 def allowed_file(filename):
     return (
@@ -220,7 +221,7 @@ def save_upload(file_storage, file_type):
 
     if not original_name or not allowed_file(original_name):
         raise ValueError(
-            "PDF, DOC, DOCX, JPG, JPEG, PNG files only."
+            "PDF, DOC, DOCX, JPG, JPEG, PNG, WEBP files only."
         )
 
     file_storage.stream.seek(0, 2)
@@ -233,13 +234,19 @@ def save_upload(file_storage, file_type):
     extension = original_name.rsplit(".", 1)[1].lower()
     stored_name = f"{uuid.uuid4().hex}.{extension}"
 
-    folder = "cv" if file_type == "cv" else "attachments"
+    # file_type အလိုက် folder ရွေးချယ်
+    if file_type == "cv":
+        folder = "cv"
+    elif file_type == "profile_image":
+        folder = "profile_images"        # ← အသစ်ထည့်
+    else:
+        folder = "attachments"
+
     relative_path = f"{folder}/{stored_name}"
 
     file_storage.save(get_upload_root() / relative_path)
 
     return relative_path
-
 
 def remove_uploaded_file(relative_path):
     if not relative_path:
@@ -824,6 +831,21 @@ def add_candidate():
         request.form.get("nrc") or ""
     ).strip() or None
 
+    # Additional candidate profile fields
+    father_name = (request.form.get("father_name") or "").strip() or None
+    expected_salary = (request.form.get("expected_salary") or "").strip() or None
+    work_experience = (request.form.get("work_experience") or "").strip() or None
+    other_trainings = (request.form.get("other_trainings") or "").strip() or None
+    education = (request.form.get("education") or "").strip() or None
+    height_weight = (request.form.get("height_weight") or "").strip() or None
+    marital_status = (request.form.get("marital_status") or "").strip() or None
+    religion = (request.form.get("religion") or "").strip() or None
+    ethnicity = (request.form.get("ethnicity") or "").strip() or None
+    date_of_birth_raw = (request.form.get("date_of_birth") or "").strip()
+    date_of_birth = date_of_birth_raw or None
+
+    profile_image_file = request.files.get("profile_image")
+
     position_id_raw = (
         request.form.get("position_id") or ""
     ).strip()
@@ -1158,6 +1180,32 @@ def add_candidate():
             "Additional information must be 10,000 characters or fewer."
         )
 
+    if father_name and len(father_name) > 150:
+        errors.append("Father name must be 150 characters or fewer.")
+    if expected_salary and len(expected_salary) > 100:
+        errors.append("Expected salary must be 100 characters or fewer.")
+    if work_experience and len(work_experience) > 10000:
+        errors.append("Work experience must be 10,000 characters or fewer.")
+    if other_trainings and len(other_trainings) > 10000:
+        errors.append("Other trainings must be 10,000 characters or fewer.")
+    if education and len(education) > 255:
+        errors.append("Education must be 255 characters or fewer.")
+    if height_weight and len(height_weight) > 100:
+        errors.append("Height / weight must be 100 characters or fewer.")
+    if ethnicity and len(ethnicity) > 100:
+        errors.append("Ethnicity must be 100 characters or fewer.")
+    if marital_status and marital_status not in ("ရှိ", "မရှိ"):
+        errors.append("Please select a valid marital status.")
+    if religion and religion not in ("ဗုဒ္ဓဘာသာ", "ခရစ်ယာန်", "အစ္စလာမ်", "ဟိန္ဒူ", "အခြား"):
+        errors.append("Please select a valid religion.")
+
+    if date_of_birth:
+        from datetime import datetime
+        try:
+            date_of_birth = datetime.strptime(date_of_birth, "%Y-%m-%d").date()
+        except ValueError:
+            errors.append("Please enter a valid date of birth.")
+
     if not channel:
         errors.append("Channel is required.")
     elif len(channel) > 100:
@@ -1204,6 +1252,27 @@ def add_candidate():
     }
 
     max_file_size = 10 * 1024 * 1024  # 10 MB
+
+    # ------------------------------------------
+    # Validate Profile Image (optional)
+    # ------------------------------------------
+
+    allowed_profile_extensions = {"jpg", "jpeg", "png", "webp"}
+
+    if profile_image_file and profile_image_file.filename:
+        profile_filename = profile_image_file.filename.strip()
+        if "." not in profile_filename:
+            errors.append("Profile image only supports JPG, JPEG, PNG and WEBP.")
+        else:
+            profile_extension = profile_filename.rsplit(".", 1)[-1].lower()
+            if profile_extension not in allowed_profile_extensions:
+                errors.append("Profile image only supports JPG, JPEG, PNG and WEBP.")
+            else:
+                profile_image_file.stream.seek(0, 2)
+                profile_size = profile_image_file.stream.tell()
+                profile_image_file.stream.seek(0)
+                if profile_size > max_file_size:
+                    errors.append("Profile image must not exceed 10 MB.")
 
     # ------------------------------------------
     # Validate CV / Resume
@@ -1304,6 +1373,7 @@ def add_candidate():
     committed = False
 
     cv_path = None
+    profile_image_path = None
     attachment_paths = []
 
     phone_digits = "".join(
@@ -1608,6 +1678,13 @@ def add_candidate():
             # 9.6 Save files AFTER duplicate check
             # ------------------------------------------
 
+            if profile_image_file and profile_image_file.filename:
+                profile_image_path = save_upload(
+                    profile_image_file,
+                    "profile_image"
+                )
+                uploaded_paths.append(profile_image_path)
+
             cv_path = save_upload(cv_file, "cv")
             uploaded_paths.append(cv_path)
 
@@ -1632,6 +1709,17 @@ def add_candidate():
                     email,
                     address,
                     nrc,
+                    father_name,
+                    expected_salary,
+                    work_experience,
+                    other_trainings,
+                    education,
+                    height_weight,
+                    marital_status,
+                    religion,
+                    ethnicity,
+                    date_of_birth,
+                    profile_image_path,
                     position,
                     position_id,
                     channel,
@@ -1647,7 +1735,9 @@ def add_candidate():
                 VALUES (
                     %s, %s, %s, %s, %s,
                     %s, %s, %s, %s, %s,
-                    %s, %s, %s,
+                    %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s,
                     'applied', %s, %s
                 )
                 RETURNING id
@@ -1658,6 +1748,17 @@ def add_candidate():
                     email,
                     address,
                     nrc,
+                    father_name,
+                    expected_salary,
+                    work_experience,
+                    other_trainings,
+                    education,
+                    height_weight,
+                    marital_status,
+                    religion,
+                    ethnicity,
+                    date_of_birth,
+                    profile_image_path,
                     position_name,
                     position_id,
                     channel,
@@ -5920,6 +6021,7 @@ def edit_candidate(candidate_id):
                         candidate=denied_candidate,
                         departments=[],
                         branches=[],
+                        positions=[],
                         permission_denied=True,
                     )
 
@@ -5945,15 +6047,29 @@ def edit_candidate(candidate_id):
                         c.phone,
                         c.email,
                         c.position,
+                        c.position_id,
                         c.address,
                         c.nrc,
                         c.department_id,
                         c.branch_id,
                         c.cv_file_path,
                         c.other_attachment_path,
+                        c.profile_image_path,
                         c.status,
                         c.created_at,
                         c.updated_at,
+                        c.father_name,
+                        c.date_of_birth,
+                        c.marital_status,
+                        c.religion,
+                        c.ethnicity,
+                        c.height_weight,
+                        c.expected_salary,
+                        c.work_experience,
+                        c.other_trainings,
+                        c.education,
+                        c.channel,
+                        c.additional_data,
                         d.name AS department_name,
                         b.name AS branch_name
                     FROM public.candidates c
@@ -6068,7 +6184,7 @@ def edit_candidate(candidate_id):
                 )
 
                 positions = rows_as_dicts(cur)
-                
+
                 return render_template(
                     "edit_candidate.html",
                     candidate=candidate,
@@ -6094,8 +6210,8 @@ def edit_candidate(candidate_id):
                 request.form.get("email") or ""
             ).strip() or None
 
-            position = (
-                request.form.get("position") or ""
+            position_id_raw = (
+                request.form.get("position_id") or ""
             ).strip()
 
             address = (
@@ -6114,7 +6230,56 @@ def edit_candidate(candidate_id):
                 request.form.get("branch_id") or ""
             ).strip()
 
+            father_name = (
+                request.form.get("father_name") or ""
+            ).strip() or None
+
+            date_of_birth_raw = (
+                request.form.get("date_of_birth") or ""
+            ).strip() or None
+
+            marital_status = (
+                request.form.get("marital_status") or ""
+            ).strip() or None
+
+            religion = (
+                request.form.get("religion") or ""
+            ).strip() or None
+
+            ethnicity = (
+                request.form.get("ethnicity") or ""
+            ).strip() or None
+
+            height_weight = (
+                request.form.get("height_weight") or ""
+            ).strip() or None
+
+            expected_salary = (
+                request.form.get("expected_salary") or ""
+            ).strip() or None
+
+            work_experience = (
+                request.form.get("work_experience") or ""
+            ).strip() or None
+
+            other_trainings = (
+                request.form.get("other_trainings") or ""
+            ).strip() or None
+
+            education = (
+                request.form.get("education") or ""
+            ).strip() or None
+
+            channel = (
+                request.form.get("channel") or ""
+            ).strip()
+
+            additional_data = (
+                request.form.get("additional_data") or ""
+            ).strip() or None
+
             cv_file = request.files.get("cv_file")
+            profile_image = request.files.get("profile_image")
             attachment_files = [
                 file
                 for file in request.files.getlist("other_attachment")
@@ -6142,6 +6307,87 @@ def edit_candidate(candidate_id):
                 errors.append(
                     "Enter a valid email address."
                 )
+
+            if father_name and len(father_name) > 150:
+                errors.append(
+                    "Father's name must be 150 characters or fewer."
+                )
+
+            if marital_status and len(marital_status) > 30:
+                errors.append(
+                    "Marital status must be 30 characters or fewer."
+                )
+
+            if religion and len(religion) > 100:
+                errors.append(
+                    "Religion must be 100 characters or fewer."
+                )
+
+            if ethnicity and len(ethnicity) > 100:
+                errors.append(
+                    "Ethnicity must be 100 characters or fewer."
+                )
+
+            if height_weight and len(height_weight) > 100:
+                errors.append(
+                    "Height/Weight must be 100 characters or fewer."
+                )
+
+            if expected_salary and len(expected_salary) > 100:
+                errors.append(
+                    "Expected salary must be 100 characters or fewer."
+                )
+
+            if education and len(education) > 255:
+                errors.append(
+                    "Education must be 255 characters or fewer."
+                )
+
+            if not channel:
+                errors.append("Channel is required.")
+
+            elif len(channel) > 100:
+                errors.append(
+                    "Channel must be 100 characters or fewer."
+                )
+
+            if nrc and len(nrc) > 50:
+                errors.append(
+                    "NRC must be 50 characters or fewer."
+                )
+
+            if address and len(address) > 5000:
+                errors.append(
+                    "Address must be 5,000 characters or fewer."
+                )
+
+            if work_experience and len(work_experience) > 10000:
+                errors.append(
+                    "Work experience must be 10,000 characters or fewer."
+                )
+
+            if other_trainings and len(other_trainings) > 10000:
+                errors.append(
+                    "Other trainings must be 10,000 characters or fewer."
+                )
+
+            if additional_data and len(additional_data) > 10000:
+                errors.append(
+                    "Additional information must be 10,000 characters or fewer."
+                )
+
+            # Date of birth parsing
+            date_of_birth = None
+            if date_of_birth_raw:
+                try:
+                    from datetime import datetime as _dt
+                    date_of_birth = _dt.strptime(
+                        date_of_birth_raw, "%Y-%m-%d"
+                    ).date()
+                except ValueError:
+                    errors.append(
+                        "Date of birth must be in a valid date format."
+                    )
 
             allowed_attachment_extensions = {
                 "pdf", "doc", "docx", "jpg", "jpeg", "png"
@@ -6172,25 +6418,71 @@ def edit_candidate(candidate_id):
                     )
                     break
 
-            if not position:
-                errors.append(
-                    "Position is required."
+            # Profile image validation
+            if profile_image and profile_image.filename:
+                allowed_image_extensions = {
+                    "jpg", "jpeg", "png", "webp"
+                }
+                img_filename = profile_image.filename
+                if (
+                    "." not in img_filename
+                    or img_filename.rsplit(".", 1)[-1].lower()
+                    not in allowed_image_extensions
+                ):
+                    errors.append(
+                        "Profile image only supports JPG, JPEG, PNG, WEBP."
+                    )
+                else:
+                    profile_image.stream.seek(0, 2)
+                    img_size = profile_image.stream.tell()
+                    profile_image.stream.seek(0)
+                    if img_size > 10 * 1024 * 1024:
+                        errors.append(
+                            "Profile image must not exceed 10 MB."
+                        )
+
+            # ------------------------------------------
+            # Validate position
+            # ------------------------------------------
+            position_id = None
+            position_name = None
+
+            if not position_id_raw.isdigit() or int(position_id_raw or "0") <= 0:
+                errors.append("Please select a valid position.")
+            else:
+                position_id = int(position_id_raw)
+
+                cur.execute(
+                    """
+                    SELECT
+                        p.position_name,
+                        p.department_id
+                    FROM public.positions p
+                    WHERE p.id = %s
+                      AND p.is_active = TRUE
+                      AND p.deleted_at IS NULL
+                    """,
+                    (position_id,),
                 )
 
-            elif len(position) > 150:
-                errors.append(
-                    "Position must be 150 characters or fewer."
-                )
+                position_row = cur.fetchone()
 
-            if nrc and len(nrc) > 50:
-                errors.append(
-                    "NRC must be 50 characters or fewer."
-                )
+                if position_row is None:
+                    errors.append("Selected position is not valid or inactive.")
+                else:
+                    position_name = position_row[0]
+                    position_department_id = position_row[1]
 
-            if address and len(address) > 5000:
-                errors.append(
-                    "Address must be 5,000 characters or fewer."
-                )
+                    # Department/position must match
+                    if (
+                        department_raw.isdigit()
+                        and position_department_id is not None
+                        and int(position_department_id) != int(department_raw)
+                    ):
+                        errors.append(
+                            "The selected position does not belong "
+                            "to the selected department."
+                        )
 
             # ------------------------------------------
             # Validate department
@@ -6299,7 +6591,8 @@ def edit_candidate(candidate_id):
                 """
                 SELECT
                     cv_file_path,
-                    other_attachment_path
+                    other_attachment_path,
+                    profile_image_path
                 FROM public.candidates
                 WHERE id = %s
                 """,
@@ -6311,7 +6604,7 @@ def edit_candidate(candidate_id):
             if existing_files is None:
                 abort(404)
 
-            old_cv_path, old_attachment_path = existing_files
+            old_cv_path, old_attachment_path, old_profile_image_path = existing_files
 
             old_attachment_paths = parse_candidate_attachments(
                 old_attachment_path
@@ -6319,6 +6612,7 @@ def edit_candidate(candidate_id):
 
             new_cv_path = old_cv_path
             new_attachment_paths = old_attachment_paths.copy()
+            new_profile_image_path = old_profile_image_path
 
             # ------------------------------------------
             # Replace CV
@@ -6334,6 +6628,21 @@ def edit_candidate(candidate_id):
 
                 if old_cv_path:
                     old_paths_to_remove.append(old_cv_path)
+
+            # ------------------------------------------
+            # Replace profile image
+            # ------------------------------------------
+            if profile_image and profile_image.filename:
+
+                new_profile_image_path = save_upload(
+                    profile_image,
+                    "profile",
+                )
+
+                uploaded_paths.append(new_profile_image_path)
+
+                if old_profile_image_path:
+                    old_paths_to_remove.append(old_profile_image_path)
 
             # ------------------------------------------
             # Replace multiple attachments
@@ -6402,12 +6711,26 @@ def edit_candidate(candidate_id):
                     phone,
                     email,
                     position,
+                    position_id,
                     address,
                     nrc,
                     department_id,
                     branch_id,
                     cv_file_path,
-                    other_attachment_path
+                    other_attachment_path,
+                    profile_image_path,
+                    father_name,
+                    date_of_birth,
+                    marital_status,
+                    religion,
+                    ethnicity,
+                    height_weight,
+                    expected_salary,
+                    work_experience,
+                    other_trainings,
+                    education,
+                    channel,
+                    additional_data
                 FROM public.candidates
                 WHERE id = %s
                 """,
@@ -6424,15 +6747,28 @@ def edit_candidate(candidate_id):
                 old_phone,
                 old_email,
                 old_position,
+                old_position_id,
                 old_address,
                 old_nrc,
                 old_department_id,
                 old_branch_id,
                 old_cv_file_path,
                 old_other_attachment_path,
+                old_profile_image_path_value,
+                old_father_name,
+                old_date_of_birth,
+                old_marital_status,
+                old_religion,
+                old_ethnicity,
+                old_height_weight,
+                old_expected_salary,
+                old_work_experience,
+                old_other_trainings,
+                old_education,
+                old_channel,
+                old_additional_data,
             ) = old_values
 
-            
             # ------------------------------------------
             # Update candidate
             # ------------------------------------------
@@ -6448,12 +6784,26 @@ def edit_candidate(candidate_id):
                     phone = %s,
                     email = %s,
                     position = %s,
+                    position_id = %s,
                     address = %s,
                     nrc = %s,
                     department_id = %s,
                     branch_id = %s,
                     cv_file_path = %s,
                     other_attachment_path = %s,
+                    profile_image_path = %s,
+                    father_name = %s,
+                    date_of_birth = %s,
+                    marital_status = %s,
+                    religion = %s,
+                    ethnicity = %s,
+                    height_weight = %s,
+                    expected_salary = %s,
+                    work_experience = %s,
+                    other_trainings = %s,
+                    education = %s,
+                    channel = %s,
+                    additional_data = %s,
                     updated_by = %s,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = %s
@@ -6463,57 +6813,75 @@ def edit_candidate(candidate_id):
                     name,
                     phone,
                     email,
-                    position,
+                    position_name,
+                    position_id,
                     address,
                     nrc,
                     new_department_id,
                     new_branch_id,
                     new_cv_path,
                     json.dumps(new_attachment_paths) if new_attachment_paths else None,
+                    new_profile_image_path,
+                    father_name,
+                    date_of_birth,
+                    marital_status,
+                    religion,
+                    ethnicity,
+                    height_weight,
+                    expected_salary,
+                    work_experience,
+                    other_trainings,
+                    education,
+                    channel,
+                    additional_data,
                     user_id,
                     candidate_id,
                 ),
             )
-            
+
             # ------------------------------------------
             # Build changed fields
             # ------------------------------------------
             changed_fields = {}
 
-            if (old_name or "") != (name or ""):
-                changed_fields["name"] = {
-                    "old": old_name,
-                    "new": name,
-                }
+            def _cmp(key, old_val, new_val):
+                if (old_val or "") != (new_val or ""):
+                    changed_fields[key] = {
+                        "old": old_val,
+                        "new": new_val,
+                    }
 
-            if (old_phone or "") != (phone or ""):
-                changed_fields["phone"] = {
-                    "old": old_phone,
-                    "new": phone,
-                }
+            _cmp("name", old_name, name)
+            _cmp("phone", old_phone, phone)
+            _cmp("email", old_email, email)
+            _cmp("position", old_position, position_name)
+            _cmp("position_id", old_position_id, position_id)
+            _cmp("address", old_address, address)
+            _cmp("nrc", old_nrc, nrc)
+            _cmp("father_name", old_father_name, father_name)
+            _cmp("marital_status", old_marital_status, marital_status)
+            _cmp("religion", old_religion, religion)
+            _cmp("ethnicity", old_ethnicity, ethnicity)
+            _cmp("height_weight", old_height_weight, height_weight)
+            _cmp("expected_salary", old_expected_salary, expected_salary)
+            _cmp("work_experience", old_work_experience, work_experience)
+            _cmp("other_trainings", old_other_trainings, other_trainings)
+            _cmp("education", old_education, education)
+            _cmp("channel", old_channel, channel)
+            _cmp("additional_data", old_additional_data, additional_data)
 
-            if (old_email or "") != (email or ""):
-                changed_fields["email"] = {
-                    "old": old_email,
-                    "new": email,
-                }
-
-            if (old_position or "") != (position or ""):
-                changed_fields["position"] = {
-                    "old": old_position,
-                    "new": position,
-                }
-
-            if (old_address or "") != (address or ""):
-                changed_fields["address"] = {
-                    "old": old_address,
-                    "new": address,
-                }
-
-            if (old_nrc or "") != (nrc or ""):
-                changed_fields["nrc"] = {
-                    "old": old_nrc,
-                    "new": nrc,
+            old_dob_str = (
+                old_date_of_birth.strftime("%Y-%m-%d")
+                if old_date_of_birth else ""
+            )
+            new_dob_str = (
+                date_of_birth.strftime("%Y-%m-%d")
+                if date_of_birth else ""
+            )
+            if old_dob_str != new_dob_str:
+                changed_fields["date_of_birth"] = {
+                    "old": old_dob_str or None,
+                    "new": new_dob_str or None,
                 }
 
             if old_department_id != new_department_id:
@@ -6534,6 +6902,16 @@ def edit_candidate(candidate_id):
                 and new_cv_path != old_cv_file_path
             ):
                 changed_fields["cv_file"] = {
+                    "old": "replaced",
+                    "new": "uploaded",
+                }
+
+            if (
+                profile_image
+                and profile_image.filename
+                and new_profile_image_path != old_profile_image_path_value
+            ):
+                changed_fields["profile_image"] = {
                     "old": "replaced",
                     "new": "uploaded",
                 }
@@ -6624,7 +7002,6 @@ def edit_candidate(candidate_id):
                     current_app.logger.exception(
                         "Failed to clean up replaced candidate file"
                     )
-
 
 @candidate_bp.route("/<int:candidate_id>/delete-permission", methods=["GET"])
 @login_required
@@ -6960,13 +7337,29 @@ def view_candidate(candidate_id):
                     c.address,
                     c.nrc,
                     c.position,
+                    c.position_id,
                     c.department_id,
                     c.branch_id,
                     c.cv_file_path,
                     c.other_attachment_path,
+                    c.profile_image_path,
                     c.status,
                     c.created_at,
                     c.updated_at,
+
+                    -- Extended profile fields
+                    c.father_name,
+                    c.date_of_birth,
+                    c.marital_status,
+                    c.religion,
+                    c.ethnicity,
+                    c.height_weight,
+                    c.expected_salary,
+                    c.work_experience,
+                    c.other_trainings,
+                    c.education,
+                    c.channel,
+                    c.additional_data,
 
                     -- Joined Date
                     (
@@ -7099,7 +7492,6 @@ def view_candidate(candidate_id):
 
     finally:
         conn.close()
-
 
 # --------------------------------------------------
 # CANDIDATE STATUS HISTORY
@@ -7633,95 +8025,135 @@ def download_candidate_history_attachment(history_id):
 # URL: /candidates/<id>/file/attachment
 # --------------------------------------------------
 @candidate_bp.route(
-    "/candidates/<int:candidate_id>/file/<string:file_type>",
+    "/candidates/<int:candidate_id>/files/<file_type>",
     methods=["GET"],
 )
 @login_required
 def candidate_file(candidate_id, file_type):
-    if file_type not in ("cv", "attachment"):
-        abort(404)
+    """
+    Supported file_type values:
+        - cv
+        - profile_image   ← အသစ်ထည့်
+        - attachment (attachment_index query param လိုအပ်)
+    """
 
     conn = get_connection()
 
     try:
         with conn.cursor() as cur:
-            candidate_is_accessible(cur, candidate_id)
 
-            cur.execute(
-                """
-                SELECT cv_file_path, other_attachment_path
-                FROM candidates
-                WHERE id = %s
-                  AND deleted_at IS NULL
-                """,
-                (candidate_id,),
+            # ------------------------------------------
+            # View permission စစ်ဆေး
+            # ------------------------------------------
+            candidate_is_accessible(
+                cur,
+                candidate_id,
+                permission="can_view",
             )
 
-            candidate = row_as_dict(cur)
+            # ------------------------------------------
+            # CV
+            # ------------------------------------------
+            if file_type == "cv":
+                cur.execute(
+                    """
+                    SELECT cv_file_path
+                    FROM public.candidates
+                    WHERE id = %s AND deleted_at IS NULL
+                    """,
+                    (candidate_id,),
+                )
+                row = cur.fetchone()
 
-        if candidate is None:
-            abort(404)
+                if not row or not row[0]:
+                    abort(404)
 
-        if file_type == "cv":
-            relative_path = candidate["cv_file_path"]
+                return _serve_candidate_upload(row[0])
 
-        else:
-            # Support both legacy single path and JSON attachment array
-            attachment_paths = parse_candidate_attachments(
-                candidate["other_attachment_path"]
-            )
+            # ------------------------------------------
+            # PROFILE IMAGE  ← အသစ်ထည့်ရန်
+            # ------------------------------------------
+            elif file_type == "profile_image":
+                cur.execute(
+                    """
+                    SELECT profile_image_path
+                    FROM public.candidates
+                    WHERE id = %s AND deleted_at IS NULL
+                    """,
+                    (candidate_id,),
+                )
+                row = cur.fetchone()
 
-            attachment_index = request.args.get(
-                "attachment_index",
-                default=0,
-                type=int,
-            )
+                if not row or not row[0]:
+                    abort(404)
 
-            if (
-                attachment_index is None
-                or attachment_index < 0
-                or attachment_index >= len(attachment_paths)
-            ):
+                return _serve_candidate_upload(row[0])
+
+            # ------------------------------------------
+            # ATTACHMENT
+            # ------------------------------------------
+            elif file_type == "attachment":
+                try:
+                    attachment_index = int(
+                        request.args.get("attachment_index", 0)
+                    )
+                except (TypeError, ValueError):
+                    abort(400)
+
+                cur.execute(
+                    """
+                    SELECT other_attachment_path
+                    FROM public.candidates
+                    WHERE id = %s AND deleted_at IS NULL
+                    """,
+                    (candidate_id,),
+                )
+                row = cur.fetchone()
+
+                if not row or not row[0]:
+                    abort(404)
+
+                try:
+                    attachments = parse_candidate_attachments(row[0])
+                except Exception:
+                    abort(404)
+
+                if (
+                    attachment_index < 0
+                    or attachment_index >= len(attachments)
+                ):
+                    abort(404)
+
+                return _serve_candidate_upload(
+                    attachments[attachment_index]
+                )
+
+            else:
                 abort(404)
 
-            relative_path = attachment_paths[attachment_index]
-
-        expected_folder = (
-            "cv" if file_type == "cv" else "attachments"
-        )
-
-        if (
-            not relative_path
-            or ".." in Path(relative_path).parts
-        ):
-            abort(404)
-
-        path = Path(relative_path)
-
-        if (
-            len(path.parts) != 2
-            or path.parts[0] != expected_folder
-        ):
-            abort(404)
-
-        upload_root = get_upload_root().resolve()
-        file_path = (upload_root / path).resolve()
-
-        if (
-            not file_path.is_relative_to(upload_root)
-            or not file_path.is_file()
-        ):
-            abort(404)
-
-        return send_from_directory(
-            upload_root / expected_folder,
-            file_path.name,
-            as_attachment=False,
-        )
-
     finally:
-        conn.close() 
+        conn.close()
 
+def _serve_candidate_upload(relative_path):
+    """app/uploads folder ထဲက candidate file တစ်ခုကို ပြပေးသည်။"""
+    if not relative_path:
+        abort(404)
+
+    upload_root = get_upload_root().resolve()
+    file_path = (upload_root / relative_path).resolve()
+
+    # Path traversal ကာကွယ်
+    if not file_path.is_relative_to(upload_root):
+        abort(404)
+
+    if not file_path.is_file():
+        abort(404)
+
+    return send_from_directory(
+        directory=str(upload_root),
+        path=relative_path,
+        as_attachment=False,
+    )  
 # ==================================================
 # STAGE TIMELINE HELPERS
 # ==================================================
@@ -9642,376 +10074,515 @@ def _normalize_extracted_data(data):
 # ============================================================
 # EXTRACT CANDIDATE FROM CV - OPENROUTER API
 # ============================================================
+# ============================================================
+# EXTRACT CANDIDATE FROM CV - OPENROUTER API
+# ============================================================
 
-@candidate_bp.route("/candidates/extract", methods=["POST"])
+@candidate_bp.route("/candidates/extract-cv", methods=["POST"])
 @login_required
 def extract_candidate_from_cv():
-    """Extract candidate details from an uploaded PDF using OpenRouter."""
+    """
+    Extract candidate information from an uploaded PDF CV using OpenRouter.
 
-    # --------------------------------------------------------
-    # STEP 1: GET UPLOADED FILE
-    # --------------------------------------------------------
+    Returns JSON:
+    {
+        "ok": true,
+        "fields": {
+            "name": ...,
+            "phone": ...,
+            "email": ...,
+            "nrc": ...,
+            "address": ...,
+            "father_name": ...,
+            "date_of_birth": ...,
+            "marital_status": ...,
+            "religion": ...,
+            "ethnicity": ...,
+            "height_weight": ...,
+            "expected_salary": ...,
+            "education": ...,
+            "work_experience": ...,
+            "other_trainings": ...,
+            "confidence": "high" | "medium" | "low"
+        }
+    }
+    """
 
-    file = request.files.get("cv_file")
+    import json as _json
+    import re as _re
+    import os as _os
 
-    if not file or not file.filename:
-        return jsonify(
-            ok=False,
-            error="No file uploaded."
-        ), 400
+    # --------------------------------------------------
+    # 1. Validate upload
+    # --------------------------------------------------
+    cv_file = request.files.get("cv_file")
 
-    if not file.filename.lower().endswith(".pdf"):
-        return jsonify(
-            ok=False,
-            error="Only PDF files are supported for auto-extract.",
-        ), 400
+    if not cv_file or not cv_file.filename:
+        return jsonify({
+            "ok": False,
+            "error": "Please upload a PDF CV file."
+        }), 400
 
-    # --------------------------------------------------------
-    # STEP 2: READ PDF
-    # --------------------------------------------------------
+    if not cv_file.filename.lower().endswith(".pdf"):
+        return jsonify({
+            "ok": False,
+            "error": "Only PDF files are supported for CV extraction."
+        }), 400
 
     try:
-        pdf_bytes = file.read()
-
+        pdf_bytes = cv_file.read()
     except Exception:
-        current_app.logger.exception(
-            "Failed to read uploaded CV"
-        )
-
-        return jsonify(
-            ok=False,
-            error="Could not read uploaded PDF."
-        ), 400
+        current_app.logger.exception("Failed to read uploaded CV")
+        return jsonify({
+            "ok": False,
+            "error": "Could not read the uploaded CV file."
+        }), 400
 
     if not pdf_bytes:
-        return jsonify(
-            ok=False,
-            error="Uploaded PDF is empty."
-        ), 400
+        return jsonify({
+            "ok": False,
+            "error": "The uploaded CV file is empty."
+        }), 400
 
     if len(pdf_bytes) > MAX_CV_BYTES:
-        return jsonify(
-            ok=False,
-            error="File exceeds 10 MB."
-        ), 400
+        return jsonify({
+            "ok": False,
+            "error": "CV file must not exceed 10 MB."
+        }), 400
 
-    # --------------------------------------------------------
-    # STEP 3: EXTRACT PDF TEXT / OCR
-    # --------------------------------------------------------
-
+    # --------------------------------------------------
+    # 2. Extract text from PDF (text layer + OCR fallback)
+    # --------------------------------------------------
     try:
         text, source = _extract_text_from_pdf(pdf_bytes)
-
     except Exception:
-        current_app.logger.exception(
-            "CV text extraction failed"
-        )
-
-        return jsonify(
-            ok=False,
-            error="Could not read this PDF."
-        ), 422
+        current_app.logger.exception("CV text extraction failed")
+        return jsonify({
+            "ok": False,
+            "error": "Could not read this PDF."
+        }), 422
 
     if not text or len(text.strip()) < 20:
-        return jsonify(
-            ok=False,
-            error=(
+        return jsonify({
+            "ok": False,
+            "error": (
                 "Could not read enough text from this PDF. "
                 "The PDF may be scanned, encrypted, or too low quality. "
                 "Please fill the form manually."
-            ),
-        ), 422
+            )
+        }), 422
 
-    trimmed = text[:12000]
-
-    # --------------------------------------------------------
-    # STEP 4: CHECK OPENROUTER API KEY
-    # --------------------------------------------------------
-
-    if not OPENROUTER_API_KEY:
-        current_app.logger.error(
-            "OPENROUTER_API_KEY is not configured"
-        )
-
-        return jsonify(
-            ok=False,
-            error="OpenRouter API key is not configured on the server."
-        ), 500
-
-    # --------------------------------------------------------
-    # STEP 5: LOG EXTRACTION STARTED
-    # --------------------------------------------------------
+    # Cap text size sent to the model
+    trimmed = text[:20000]
+    if len(text) > 20000:
+        trimmed += "\n\n[...truncated...]"
 
     current_app.logger.info(
-        "CV extraction started: model=%s source=%s text_length=%s",
+        "CV extraction started: provider=openrouter model=%s source=%s text_length=%s",
         OPENROUTER_MODEL,
         source,
         len(text),
     )
 
-    # --------------------------------------------------------
-    # STEP 6: OPENROUTER PAYLOAD
-    # --------------------------------------------------------
+    # --------------------------------------------------
+    # 3. Build the prompt
+    # --------------------------------------------------
+    prompt = """You are an information extraction assistant.
+Extract the following candidate information from the CV text below.
+Return ONLY a single valid JSON object. No markdown, no comments, no extra text.
 
+Fields to extract:
+{
+  "name": "full name (string or null)",
+  "phone": "phone number (digits or with separators; string or null)",
+  "email": "email address (string or null)",
+  "nrc": "NRC number (string or null)",
+  "address": "full address (string or null)",
+  "father_name": "father's name (string or null)",
+  "date_of_birth": "date of birth in YYYY-MM-DD format (string or null)",
+  "marital_status": "must be one of: Single, Married, Divorced, Widowed (string or null)",
+  "religion": "must be one of: Buddhist, Christian, Muslim, Hindu, Other (string or null)",
+  "ethnicity": "ethnic group or nationality, e.g. Burmese, Shan, Karen (string or null)",
+  "height_weight": "height and/or weight, e.g. \\"5 ft 6 in / 60 kg\\" (string or null)",
+  "expected_salary": "expected salary, e.g. \\"500,000 MMK\\" (string or null)",
+  "education": "highest education or list of degrees (string or null)",
+  "work_experience": "all work experience sections combined (string or null)",
+  "other_trainings": "trainings and certifications (string or null)",
+  "confidence": "high, medium, or low — overall confidence in the extraction"
+}
+
+Rules:
+- Only extract values that are clearly present in the CV text.
+- If a field is not present, set it to null.
+- Do NOT guess or invent data.
+- For date_of_birth, convert to YYYY-MM-DD. If the format is ambiguous, use DD/MM/YYYY interpretation.
+- For marital_status, map any wording to the nearest allowed value (e.g. "မရှိ" -> "Single", "ရှိ" -> "Married").
+- For religion, map Burmese terms to the allowed values (e.g. "ဗုဒ္ဓဘာသာ" -> "Buddhist", "ခရစ်ယာန်" -> "Christian", "အစ္စလာမ်" -> "Muslim", "ဟိန္ဒူ" -> "Hindu").
+- Preserve line breaks inside multi-line fields as \\n.
+- Output must be parseable by json.loads().
+
+CV TEXT:
+\"\"\"
+{text}
+\"\"\"
+
+Return ONLY the JSON object now.
+""".replace("{text}", trimmed)
+
+    # --------------------------------------------------
+    # 4. Validate OpenRouter configuration
+    # --------------------------------------------------
+    openrouter_url = OPENROUTER_URL.strip()
+
+    openrouter_key = OPENROUTER_API_KEY.strip()
+
+    openrouter_model = OPENROUTER_MODEL.strip()
+
+    if not openrouter_url:
+        return jsonify({
+            "ok": False,
+            "error": "OPENROUTER_URL is not configured."
+        }), 500
+
+    if not openrouter_key:
+        return jsonify({
+            "ok": False,
+            "error": (
+                "OPENROUTER_API_KEY is missing. "
+                "Set it in your environment or .env file."
+            )
+        }), 500
+
+    if not openrouter_model:
+        return jsonify({
+            "ok": False,
+            "error": "OPENROUTER_MODEL is not configured."
+        }), 500
+
+    # --------------------------------------------------
+    # 5. Build OpenRouter payload (Chat Completions API)
+    # --------------------------------------------------
     payload = {
-        "model": OPENROUTER_MODEL,
-        "stream": False,
-        "temperature": 0,
-        "response_format": {
-            "type": "json_object"
-        },
+        "model": openrouter_model,
         "messages": [
             {
                 "role": "system",
                 "content": (
                     "You are a CV data extraction system. "
                     "Return only valid JSON. "
-                    "Never return markdown or explanations."
+                    "Never return markdown, code fences, or explanations."
                 ),
             },
             {
                 "role": "user",
-                "content": EXTRACT_PROMPT.format(
-                    cv_text=trimmed
-                ),
+                "content": prompt,
             },
         ],
+        "temperature": 0.0,
+        "max_tokens": 1500,
+        "response_format": {"type": "json_object"},
     }
-
-    # --------------------------------------------------------
-    # STEP 7: OPENROUTER HEADERS
-    # --------------------------------------------------------
 
     headers = {
-        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+        "Authorization": f"Bearer {openrouter_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://pro1rms.sysdevpghc.net",
-        "X-OpenRouter-Title": (
-            "Recruitment Candidate Tracking System"
-        ),
+        "Accept": "application/json",
+        # Optional: OpenRouter recommends these for analytics/routing
+        "HTTP-Referer": request.host_url.rstrip("/"),
+        "X-Title": "Recruitment Candidate CV Extract",
     }
-    # --------------------------------------------------------
-    # DEBUG OPENROUTER AUTHENTICATION
-    # --------------------------------------------------------
 
-    current_app.logger.info(
-        "OPENROUTER DEBUG: key_exists=%s key_length=%s",
-        bool(OPENROUTER_API_KEY),
-        len(OPENROUTER_API_KEY),
+    openrouter_timeout = int(
+        _os.getenv("OPENROUTER_TIMEOUT", "120")
     )
 
-    current_app.logger.info(
-        "OPENROUTER DEBUG: authorization_exists=%s",
-        bool(headers.get("Authorization")),
-    )
-
-    # Prepare request without sending it
-    prepared = requests.Request(
-        method="POST",
-        url=OPENROUTER_URL,
-        headers=headers,
-        json=payload,
-    ).prepare()
-
-    current_app.logger.info(
-        "OPENROUTER DEBUG: prepared_authorization_exists=%s",
-        bool(prepared.headers.get("Authorization")),
-    )
-
-    current_app.logger.info(
-        "OPENROUTER DEBUG: prepared_authorization_length=%s",
-        len(prepared.headers.get("Authorization", "")),
-    )
-    # --------------------------------------------------------
-    # STEP 8: SEND API REQUEST
-    # --------------------------------------------------------
-
+    # --------------------------------------------------
+    # 6. Call OpenRouter
+    # --------------------------------------------------
     try:
-
         response = requests.post(
-            OPENROUTER_URL,
+            openrouter_url,
             headers=headers,
             json=payload,
-            timeout=120,
+            timeout=openrouter_timeout,
         )
-
         response.raise_for_status()
+        result = response.json()
 
-        # ----------------------------------------------------
-        # STEP 9: PARSE HTTP RESPONSE
-        # ----------------------------------------------------
-
-        try:
-            openrouter_data = response.json()
-
-        except ValueError as exc:
-
-            current_app.logger.error(
-                "OpenRouter returned non-JSON HTTP response: %s",
-                response.text[:1000],
-            )
-
-            raise ValueError(
-                "OpenRouter HTTP response is not valid JSON."
-            ) from exc
-
-        # ----------------------------------------------------
-        # STEP 10: GET AI RESPONSE
-        # ----------------------------------------------------
-
-        choices = openrouter_data.get("choices")
-
-        if not isinstance(choices, list) or not choices:
-
-            current_app.logger.error(
-                "Unexpected OpenRouter response: %s",
-                openrouter_data,
-            )
-
-            raise ValueError(
-                "OpenRouter response is missing choices."
-            )
-
-        message = choices[0].get("message")
-
-        if not isinstance(message, dict):
-            raise ValueError(
-                "OpenRouter response is missing the message object."
-            )
-
-        content = message.get("content")
-
-        if not isinstance(content, str) or not content.strip():
-            raise ValueError(
-                "OpenRouter returned empty content."
-            )
-
-        current_app.logger.info(
-            "OpenRouter response received: content_length=%s model=%s",
-            len(content),
-            openrouter_data.get("model"),
+    except requests.exceptions.Timeout:
+        current_app.logger.error(
+            "OpenRouter request timed out after %ss",
+            openrouter_timeout,
         )
+        return jsonify({
+            "ok": False,
+            "error": (
+                "The AI model took too long to respond. "
+                "Try a shorter CV or try again later."
+            )
+        }), 504
 
-        # ----------------------------------------------------
-        # STEP 11: CLEAN AI JSON
-        # ----------------------------------------------------
-
-        data = _clean_llm_json(content)
-
-        # ----------------------------------------------------
-        # STEP 12: NORMALIZE EXTRACTED DATA
-        # ----------------------------------------------------
-
-        cleaned = _normalize_extracted_data(data)
-
-    # --------------------------------------------------------
-    # ERROR HANDLING
-    # --------------------------------------------------------
-
-    except requests.HTTPError as exc:
-
+    except requests.exceptions.HTTPError as exc:
         http_response = exc.response
-
         status_code = (
             http_response.status_code
-            if http_response is not None
-            else 502
+            if http_response is not None else 502
         )
-
         response_text = (
-            http_response.text[:1000]
-            if http_response is not None
-            else str(exc)
+            http_response.text[:500]
+            if http_response is not None else str(exc)
         )
 
         current_app.logger.error(
-            "OpenRouter HTTP error: status=%s url=%s response=%s",
+            "OpenRouter HTTP error: status=%s response=%s",
             status_code,
-            OPENROUTER_URL,
             response_text,
         )
 
-        return jsonify(
-            ok=False,
-            error=(
+        return jsonify({
+            "ok": False,
+            "error": (
                 f"OpenRouter returned HTTP {status_code}. "
-                "Check your API key, model ID, API credits, "
-                "and API endpoint. "
-                f"Details: {response_text[:300]}"
-            ),
-        ), 502
+                f"Details: {response_text}"
+            )
+        }), 502
 
-    except requests.RequestException as exc:
-
+    except requests.exceptions.RequestException as exc:
         current_app.logger.exception(
-            "OpenRouter connection/request failed: %s",
-            exc,
+            "OpenRouter request failed: %s", exc
         )
-
-        return jsonify(
-            ok=False,
-            error=(
+        return jsonify({
+            "ok": False,
+            "error": (
                 "Could not connect to OpenRouter. "
-                "Please check your internet connection "
-                "and API endpoint."
-            ),
-        ), 502
-
-    except ValueError as exc:
-
-        current_app.logger.exception(
-            "Failed to parse OpenRouter CV response"
-        )
-
-        return jsonify(
-            ok=False,
-            error=(
-                "AI returned invalid data. "
-                f"Please try again. Details: {exc}"
-            ),
-        ), 502
+                "Check your network connection and API key."
+            )
+        }), 502
 
     except Exception:
-
         current_app.logger.exception(
-            "Unexpected CV extraction error"
+            "Unexpected error calling OpenRouter"
         )
+        return jsonify({
+            "ok": False,
+            "error": "AI service error. Check the server log."
+        }), 500
 
-        return jsonify(
-            ok=False,
-            error=(
-                "Unexpected error while extracting the CV. "
-                "Please check the Flask terminal log."
-            ),
-        ), 500
+    # --------------------------------------------------
+    # 7. Extract content from OpenRouter response
+    # --------------------------------------------------
+    # OpenRouter returns an OpenAI-compatible response:
+    # {
+    #   "choices": [
+    #       { "message": { "role": "assistant", "content": "..." } }
+    #   ]
+    # }
 
-    # --------------------------------------------------------
-    # STEP 13: SUCCESS LOG
-    # --------------------------------------------------------
+    raw_text = ""
+
+    try:
+        choices = result.get("choices") or []
+        if not choices:
+            current_app.logger.warning(
+                "OpenRouter returned no choices: %s",
+                str(result)[:500],
+            )
+            return jsonify({
+                "ok": False,
+                "error": "The AI model returned an empty response."
+            }), 500
+
+        message = choices[0].get("message") or {}
+        raw_text = (message.get("content") or "").strip()
+
+    except Exception:
+        current_app.logger.exception(
+            "Failed to parse OpenRouter response structure"
+        )
+        return jsonify({
+            "ok": False,
+            "error": "Unexpected AI response format."
+        }), 500
+
+    if not raw_text:
+        return jsonify({
+            "ok": False,
+            "error": "The AI model returned an empty response."
+        }), 500
+
+    # --------------------------------------------------
+    # 8. Parse JSON response (with salvage fallback)
+    # --------------------------------------------------
+    parsed = None
+
+    try:
+        parsed = _clean_llm_json(raw_text)
+    except ValueError as exc:
+        # Fallback: try to find outermost JSON object
+        json_match = _re.search(r"\{[\s\S]*\}", raw_text)
+        if json_match:
+            try:
+                parsed = _json.loads(json_match.group(0))
+            except _json.JSONDecodeError:
+                parsed = None
+
+        if not isinstance(parsed, dict):
+            current_app.logger.warning(
+                "OpenRouter returned non-JSON: %s",
+                raw_text[:500],
+            )
+            return jsonify({
+                "ok": False,
+                "error": (
+                    "The AI model did not return valid JSON. "
+                    "Try again or enter details manually."
+                )
+            }), 500
+
+    if not isinstance(parsed, dict):
+        return jsonify({
+            "ok": False,
+            "error": (
+                "The AI model did not return valid JSON. "
+                "Try again or enter details manually."
+            )
+        }), 500
+
+    # --------------------------------------------------
+    # 9. Normalize / sanitize values
+    # --------------------------------------------------
+    def _clean(value, max_len=None):
+        if value is None:
+            return None
+        if isinstance(value, (dict, list)):
+            return None
+        s = str(value).strip()
+        if not s or s.lower() in ("null", "none", "n/a", "na", "-"):
+            return None
+        if max_len and len(s) > max_len:
+            s = s[:max_len]
+        return s
+
+    def _normalize_marital(value):
+        if not value:
+            return None
+        v = str(value).strip().lower()
+        if v in ("single", "မရှိ", "unmarried", "s"):
+            return "မရှိ"
+        if v in ("married", "ရှိ", "m"):
+            return "ရှိ"
+        if v in ("divorced", "d"):
+            return "မရှိ"
+        if v in ("widowed", "w"):
+            return "မရှိ"
+        return None
+
+    def _normalize_religion(value):
+        if not value:
+            return None
+        v = str(value).strip().lower()
+        if "budd" in v or "ဗုဒ္ဓ" in v:
+            return "ဗုဒ္ဓဘာသာ"
+        if "christ" in v or "ခရစ်" in v:
+            return "ခရစ်ယာန်"
+        if "islam" in v or "muslim" in v or "အစ္စလာမ်" in v:
+            return "အစ္စလာမ်"
+        if "hindu" in v or "ဟိန္ဒူ" in v:
+            return "ဟိန္ဒူ"
+        return "အခြား"
+
+    def _normalize_date(value):
+        if not value:
+            return None
+        s = str(value).strip()
+
+        # Already YYYY-MM-DD
+        if _re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+            return s
+
+        # DD/MM/YYYY or MM/DD/YYYY
+        m = _re.fullmatch(
+            r"(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})",
+            s
+        )
+        if m:
+            a, b, y = map(int, m.groups())
+            if a > 12:
+                d, mo = a, b
+            elif b > 12:
+                mo, d = a, b
+            else:
+                d, mo = a, b  # DD/MM default
+            return f"{y:04d}-{mo:02d}-{d:02d}"
+
+        # Month name formats
+        months = {
+            "jan": 1, "january": 1,
+            "feb": 2, "february": 2,
+            "mar": 3, "march": 3,
+            "apr": 4, "april": 4,
+            "may": 5,
+            "jun": 6, "june": 6,
+            "jul": 7, "july": 7,
+            "aug": 8, "august": 8,
+            "sep": 9, "sept": 9, "september": 9,
+            "oct": 10, "october": 10,
+            "nov": 11, "november": 11,
+            "dec": 12, "december": 12,
+        }
+        m = _re.fullmatch(
+            r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})",
+            s
+        )
+        if m:
+            d, mon, y = m.groups()
+            mo = months.get(mon.lower())
+            if mo:
+                return f"{int(y):04d}-{mo:02d}-{int(d):02d}"
+        m = _re.fullmatch(
+            r"([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})",
+            s
+        )
+        if m:
+            mon, d, y = m.groups()
+            mo = months.get(mon.lower())
+            if mo:
+                return f"{int(y):04d}-{mo:02d}-{int(d):02d}"
+
+        return None
+
+    fields = {
+        "name": _clean(parsed.get("name"), 150),
+        "phone": _clean(parsed.get("phone"), 30),
+        "email": _clean(parsed.get("email"), 255),
+        "nrc": _clean(parsed.get("nrc"), 50),
+        "address": _clean(parsed.get("address"), 5000),
+        "father_name": _clean(parsed.get("father_name"), 150),
+        "date_of_birth": _normalize_date(parsed.get("date_of_birth")),
+        "marital_status": _normalize_marital(parsed.get("marital_status")),
+        "religion": _normalize_religion(parsed.get("religion")),
+        "ethnicity": _clean(parsed.get("ethnicity"), 100),
+        "height_weight": _clean(parsed.get("height_weight"), 100),
+        "expected_salary": _clean(parsed.get("expected_salary"), 100),
+        "education": _clean(parsed.get("education"), 255),
+        "work_experience": _clean(parsed.get("work_experience"), 10000),
+        "other_trainings": _clean(parsed.get("other_trainings"), 10000),
+        "confidence": (
+            str(parsed.get("confidence") or "medium").strip().lower()
+            if parsed.get("confidence") else "medium"
+        ),
+    }
+
+    if fields["confidence"] not in ("high", "medium", "low"):
+        fields["confidence"] = "medium"
 
     current_app.logger.info(
-        "CV extraction successful: source=%s confidence=%s",
-        source,
-        cleaned.get("confidence"),
+        "CV extraction complete: provider=openrouter user_id=%s fields=%s",
+        session.get("user_id"),
+        {k: bool(v) for k, v in fields.items() if k != "confidence"},
     )
 
-    # --------------------------------------------------------
-    # STEP 14: RETURN JSON RESPONSE
-    # --------------------------------------------------------
-
-    return jsonify(
-        ok=True,
-        fields={
-            "name": cleaned.get("name"),
-            "phone": cleaned.get("phone"),
-            "email": cleaned.get("email"),
-            "address": cleaned.get("address"),
-            "nrc": cleaned.get("nrc"),
-            "position": cleaned.get("position"),
-            "channel": "CV Upload",
-            "confidence": cleaned.get("confidence"),
-            "source": source,
-        },
-        preview=trimmed[:300],
-    ), 200
-
+    return jsonify({
+        "ok": True,
+        "fields": fields,
+    }), 200
