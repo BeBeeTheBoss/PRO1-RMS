@@ -128,3 +128,4 @@
 [2026-12-07 16:21:17,169] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:21:17] "GET /candidates/78?return_to=view_candidates HTTP/1.1" 200 -
 [2026-12-07 16:21:17,312] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:21:17] "GET /api/notifications HTTP/1.1" 200 -
 [2026-12-07 16:21:17,338] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:21:17] "[32mGET /candidates/78/files/profile_image HTTP/1.1[0m" 302 -
+[2026-12-07 16:23:29,220] INFO [werkzeug] 192.168.200.7 - - [07/Dec/2026 16:23:29] "[31m[1mPOST /api/candidates/add HTTP/1.1[0m" 409 -
