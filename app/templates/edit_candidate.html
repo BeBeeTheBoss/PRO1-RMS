@@ -697,31 +697,51 @@
                             Position <span class="ec-required">*</span>
                         </label>
 
-                        <select id="position_id"
-                                name="position_id"
-                                data-current-position-id="{{ candidate.position_id or '' }}"
-                                data-current-position-name="{{ candidate.position or '' }}"
-                                required>
-
+                        <select
+                            id="position_id"
+                            name="position_id"
+                            data-current-position-id="{{ candidate.position_id or '' }}"
+                            data-current-position-name="{{ candidate.position or '' }}"
+                            required
+                        >
                             <option value="">Select position</option>
 
                             {% for position in positions %}
-                            <option
-                                value="{{ position.id }}"
-                                data-position-name="{{ position.position_name }}"
-                                data-department-id="{{ position.department_id }}"
-                                {% if candidate.position_id and position.id|string == candidate.position_id|string %}selected{% elif not candidate.position_id and position.position_name == candidate.position and position.department_id|string == candidate.department_id|string %}selected{% endif %}>
-
-                                {{ position.position_name }}
-
-                            </option>
+                                <option
+                                    value="{{ position.id }}"
+                                    data-position-name="{{ position.position_name }}"
+                                    data-department-id="{{ position.department_id }}"
+                                    {% if candidate.position_id
+                                        and position.id|string == candidate.position_id|string %}
+                                        selected
+                                    {% elif not candidate.position_id
+                                        and position.position_name == candidate.position
+                                        and position.department_id|string == candidate.department_id|string %}
+                                        selected
+                                    {% endif %}
+                                >
+                                    {{ position.position_name }}
+                                </option>
                             {% endfor %}
-
                         </select>
 
-                        <p class="ec-hint">
-                            Select the candidate's position.
-                        </p>
+                        {% if candidate.position and not candidate.position_id %}
+                            <div class="ec-hint" style="margin-top: 8px;">
+                                <strong>Current Position:</strong>
+                                {{ candidate.position }}
+
+                                <br>
+
+                                <small>
+                                    This is the original position received from Candidate Survey.
+                                    Select a position above to replace it.
+                                </small>
+                            </div>
+                        {% else %}
+                            <p class="ec-hint">
+                                Select the candidate's position.
+                            </p>
+                        {% endif %}
                     </div>
 
                     <div class="ec-field">
@@ -918,190 +938,175 @@
 </div>
 
 <script>
+
 document.addEventListener("DOMContentLoaded", function () {
 
+    const form = document.getElementById("editCandidateForm");
     const branchSelect = document.getElementById("branch_id");
     const departmentSelect = document.getElementById("department_id");
     const positionSelect = document.getElementById("position_id");
     const phoneInput = document.getElementById("phone");
+    const emailInput = document.getElementById("email");
 
-    // ------------------------------------------
-    // Store original options before filtering
-    // ------------------------------------------
+    if (!form || !branchSelect || !departmentSelect || !positionSelect) {
+        return;
+    }
 
     const allDepartmentOptions = Array.from(
         departmentSelect.querySelectorAll("option[data-branch-id]")
-    );
+    ).map(option => option.cloneNode(true));
 
     const allPositionOptions = Array.from(
         positionSelect.querySelectorAll("option[data-department-id]")
-    );
+    ).map(option => option.cloneNode(true));
 
-    // Save original candidate values
+    const originalBranch = branchSelect.value;
     const originalDepartment = departmentSelect.value;
-    const originalPositionId = positionSelect.dataset.currentPositionId || "";
-    const originalPositionName = positionSelect.dataset.currentPositionName || "";
+    const originalPosition = positionSelect.value;
 
-    // ------------------------------------------
-    // Branch -> Department filtering
-    // ------------------------------------------
+    function filterDepartments(selectedValue = "") {
 
-    function filterDepartments(resetSelection = false) {
-
-        const selectedBranch = branchSelect.value;
-
-        const previousDepartment = resetSelection
-            ? ""
-            : departmentSelect.value;
+        const branchId = branchSelect.value;
 
         departmentSelect.innerHTML = "";
 
         const placeholder = document.createElement("option");
         placeholder.value = "";
-        placeholder.textContent = selectedBranch
+        placeholder.textContent = branchId
             ? "Select department"
             : "Select branch first";
 
         departmentSelect.appendChild(placeholder);
 
-        let departmentExists = false;
+        allDepartmentOptions.forEach(option => {
 
-        allDepartmentOptions.forEach(function (option) {
+            if (String(option.dataset.branchId) === String(branchId)) {
 
-            if (String(option.dataset.branchId) === String(selectedBranch)) {
-
-                const clonedOption = option.cloneNode(true);
-
-                departmentSelect.appendChild(clonedOption);
-
-                if (
-                    previousDepartment &&
-                    String(clonedOption.value) === String(previousDepartment)
-                ) {
-                    clonedOption.selected = true;
-                    departmentExists = true;
-                }
+                const cloned = option.cloneNode(true);
+                departmentSelect.appendChild(cloned);
             }
         });
 
-        if (!departmentExists) {
-            departmentSelect.value = "";
-        }
+        const exists = Array.from(departmentSelect.options).some(
+            option => option.value === String(selectedValue)
+        );
 
-        departmentSelect.disabled = !selectedBranch;
+        departmentSelect.value = exists ? selectedValue : "";
+        departmentSelect.disabled = !branchId;
     }
 
-    // ------------------------------------------
-    // Department -> Position filtering
-    // ------------------------------------------
+    function filterPositions(selectedValue = "") {
 
-    function filterPositions(resetSelection = false) {
-
-        const selectedDepartment = departmentSelect.value;
-
-        const previousPositionId = resetSelection
-            ? ""
-            : (positionSelect.value || originalPositionId);
-
-        const previousPositionName = resetSelection
-            ? ""
-            : (positionSelect.dataset.currentPositionName || originalPositionName);
+        const departmentId = departmentSelect.value;
 
         positionSelect.innerHTML = "";
 
         const placeholder = document.createElement("option");
-
         placeholder.value = "";
-        placeholder.textContent = selectedDepartment
+        placeholder.textContent = departmentId
             ? "Select position"
             : "Select department first";
 
         positionSelect.appendChild(placeholder);
 
-        let positionExists = false;
-
-        allPositionOptions.forEach(function (option) {
+        allPositionOptions.forEach(option => {
 
             if (
                 String(option.dataset.departmentId) ===
-                String(selectedDepartment)
+                String(departmentId)
             ) {
 
-                const clonedOption = option.cloneNode(true);
-
-                positionSelect.appendChild(clonedOption);
-
-                if (
-                    previousPositionId &&
-                    String(clonedOption.value) === String(previousPositionId)
-                ) {
-                    clonedOption.selected = true;
-                    positionExists = true;
-                }
+                positionSelect.appendChild(option.cloneNode(true));
             }
         });
 
-        if (!positionExists) {
-            positionSelect.value = "";
-        }
+        const exists = Array.from(positionSelect.options).some(
+            option => option.value === String(selectedValue)
+        );
 
-        positionSelect.disabled = !selectedDepartment;
+        positionSelect.value = exists ? selectedValue : "";
+        positionSelect.disabled = !departmentId;
     }
 
-    // ------------------------------------------
-    // Initial page load
-    // ------------------------------------------
+    // Initial load: preserve the candidate's existing values
+    filterDepartments(originalDepartment);
+    filterPositions(originalPosition);
 
-    filterDepartments(false);
-
-    // Restore original department if available
-    if (
-        originalDepartment &&
-        departmentSelect.value !== originalDepartment
-    ) {
-        departmentSelect.value = originalDepartment;
-    }
-
-    filterPositions(false);
-
-    // ------------------------------------------
-    // Branch change
-    // ------------------------------------------
-
+    // Branch changed
     branchSelect.addEventListener("change", function () {
-
-        filterDepartments(true);
-
-        // Clear old position when branch changes
-        filterPositions(true);
+        filterDepartments("");
+        filterPositions("");
     });
 
-    // ------------------------------------------
-    // Department change
-    // ------------------------------------------
-
+    // Department changed
     departmentSelect.addEventListener("change", function () {
-
-        filterPositions(true);
+        filterPositions("");
     });
 
-    // ------------------------------------------
-    // Phone validation
-    // ------------------------------------------
-
+    // Phone: allow digits only
     if (phoneInput) {
 
         phoneInput.addEventListener("input", function () {
-
-            const digits = this.value.replace(/\D/g, '').length;
-
-            this.setCustomValidity(
-                digits >= 7 && digits <= 15
-                    ? ''
-                    : 'Phone number must contain 7–15 digits.'
-            );
+            this.value = this.value.replace(/\D/g, "").slice(0, 15);
         });
     }
+
+    // Email is optional, but if entered it must be valid
+    if (emailInput) {
+        emailInput.addEventListener("input", function () {
+            this.setCustomValidity("");
+        });
+    }
+
+    // Validate before submit
+    form.addEventListener("submit", function (event) {
+
+        const errors = [];
+
+        const name = document.getElementById("name").value.trim();
+        const phone = phoneInput.value.trim();
+        const channel = document.getElementById("channel").value.trim();
+
+        if (!name) {
+            errors.push("Full name is required.");
+        }
+
+        if (!/^[0-9]{7,15}$/.test(phone)) {
+            errors.push("Phone number must contain 7-15 digits.");
+        }
+
+        if (emailInput.value.trim() && !emailInput.checkValidity()) {
+            errors.push("Please enter a valid email address.");
+        }
+
+        if (!branchSelect.value) {
+            errors.push("Please select a branch.");
+        }
+
+        if (!departmentSelect.value) {
+            errors.push("Please select a department.");
+        }
+
+        if (!positionSelect.value) {
+            errors.push("Please select a position.");
+        }
+
+        if (!channel) {
+            errors.push("Channel is required.");
+        }
+
+        if (errors.length > 0) {
+
+            event.preventDefault();
+
+            alert(
+                "Please complete the required fields:\n\n" +
+                errors.map((error, index) => `${index + 1}. ${error}`).join("\n")
+            );
+
+            return false;
+        }
+    });
 
 });
 
@@ -1118,7 +1123,6 @@ function returnToPreviousPage() {
     if (document.referrer) {
 
         try {
-
             const previousUrl = new URL(document.referrer);
 
             if (previousUrl.origin === window.location.origin) {
@@ -1133,6 +1137,7 @@ function returnToPreviousPage() {
 
     window.location.href = fallbackUrl;
 }
+
 </script>
 
 {% endif %}

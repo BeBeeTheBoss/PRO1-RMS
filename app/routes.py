@@ -1483,7 +1483,7 @@ def manage_department_heads():
                 LEFT JOIN departments d
                     ON d.id = u.department_id
                 WHERE u.role = 'department_head'
-                ORDER BY u.id ASC
+                ORDER BY u.id DESC
             """)
             department_heads = cur.fetchall()
 
