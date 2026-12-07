@@ -29,6 +29,10 @@ from psycopg2.extras import RealDictCursor
 from datetime import datetime
 import pytz
 
+import pytesseract
+
+from docx import Document
+
 TIMEZONE = pytz.timezone("Asia/Yangon")
 import json, requests
 # import fitz  # pymupdf
@@ -390,13 +394,18 @@ def candidate_is_accessible(cur, candidate_id, lock=False, permission="can_view"
 
     if role == "department_head":
         sql += f"""
-            AND EXISTS (
-                SELECT 1
-                FROM public.user_department_permissions udp
-                WHERE udp.user_id = %s
-                  AND udp.branch_id = c.branch_id
-                  AND udp.department_id = c.department_id
-                  AND udp.{permission} = TRUE
+            AND (
+                (
+                    c.department_id IS NOT NULL
+                    AND EXISTS (
+                        SELECT 1
+                        FROM public.user_department_permissions udp
+                        WHERE udp.user_id = %s
+                          AND udp.branch_id = c.branch_id
+                          AND udp.department_id = c.department_id
+                          AND udp.{permission} = TRUE
+                    )
+                )
             )
         """
 
@@ -772,13 +781,6 @@ def render_add_candidate_form(
         form_errors=form_errors or [],
         duplicate_candidates=duplicate_candidates or [],
     )
-
-
-# --------------------------------------------------
-# ADD CANDIDATE (POST)
-# URL: /candidates/add (POST)
-# --------------------------------------------------
-
 
 # ======================================================
 # POST: ADD CANDIDATE
@@ -3147,6 +3149,10 @@ def accept_candidate(candidate_id):
                 lock=True,
             )
 
+            # --------------------------------------------------
+            # VALIDATE EMPLOYEE CODE WHEN MOVING TO JOINED
+            # --------------------------------------------------
+
             if candidate["status"] not in config["statuses"]:
                 conn.rollback()
                 flash(
@@ -3154,6 +3160,26 @@ def accept_candidate(candidate_id):
                     "error",
                 )
                 return _candidate_list_redirect(active_tab)
+
+            employee_code, employee_code_error = (
+                validate_joined_employee_code(
+                    cur,
+                    candidate_id,
+                    next_status,
+                )
+            )
+
+            if employee_code_error:
+                conn.rollback()
+
+                flash(
+                    employee_code_error
+                    + " Candidate status was not changed.",
+                    "error",
+                )
+
+                return _candidate_list_redirect(active_tab)
+
 
             candidate_email = (
                 candidate.get("email") or ""
@@ -3268,13 +3294,19 @@ def accept_candidate(candidate_id):
 
             cur.execute(
                 """
-                UPDATE candidates
+                UPDATE public.candidates
                 SET status = %s,
+                    employee_code = CASE
+                        WHEN %s = 'joined' THEN %s
+                        ELSE employee_code
+                    END,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = %s
                 """,
                 (
                     next_status,
+                    next_status,
+                    employee_code,
                     candidate_id,
                 ),
             )
@@ -5111,6 +5143,29 @@ def skip_candidate(candidate_id):
             ).strip().lower()
 
             # --------------------------------------------------
+            # VALIDATE EMPLOYEE CODE WHEN MOVING TO JOINED
+            # --------------------------------------------------
+
+            employee_code, employee_code_error = (
+                validate_joined_employee_code(
+                    cur,
+                    candidate_id,
+                    skip_status,
+                )
+            )
+
+            if employee_code_error:
+                conn.rollback()
+
+                flash(
+                    employee_code_error
+                    + " Candidate status was not changed.",
+                    "error",
+                )
+
+                return _candidate_list_redirect(active_tab)
+
+            # --------------------------------------------------
             # ATTACHMENT ALLOWED ONLY:
             # FIRST INTERVIEW -> OFFER
             # --------------------------------------------------
@@ -5315,10 +5370,19 @@ def skip_candidate(candidate_id):
                 """
                 UPDATE public.candidates
                 SET status = %s,
+                    employee_code = CASE
+                        WHEN %s = 'joined' THEN %s
+                        ELSE employee_code
+                    END,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = %s
                 """,
-                (skip_status, candidate_id),
+                (
+                    skip_status,
+                    skip_status,
+                    employee_code,
+                    candidate_id,
+                ),
             )
 
             # --------------------------------------------------
@@ -5474,6 +5538,51 @@ def skip_candidate(candidate_id):
 
     return _candidate_list_redirect(active_tab)
 
+def validate_joined_employee_code(
+    cur,
+    candidate_id,
+    target_status,
+):
+    """
+    Employee Code is mandatory only when target status is joined.
+    """
+
+    if target_status != "joined":
+        return None, None
+
+    employee_code = (
+        request.form.get("employee_code") or ""
+    ).strip()
+
+    if not employee_code:
+        return None, "Employee Code is required."
+
+    if len(employee_code) > 50:
+        return None, "Employee Code cannot exceed 50 characters."
+
+    cur.execute(
+        """
+        SELECT id
+        FROM public.candidates
+        WHERE employee_code = %s
+          AND id <> %s
+        LIMIT 1
+        """,
+        (
+            employee_code,
+            candidate_id,
+        ),
+    )
+
+    existing = cur.fetchone()
+
+    if existing:
+        return None, (
+            f"Employee Code '{employee_code}' is already assigned "
+            "to another candidate."
+        )
+
+    return employee_code, None
 
 # --------------------------------------------------
 # CANCEL CANDIDATE FROM A PIPELINE STAGE
@@ -5959,15 +6068,19 @@ def edit_candidate(candidate_id):
                     SELECT c.id
                     FROM public.candidates c
                     WHERE c.id = %s
-                      AND c.deleted_at IS NULL
-                      AND EXISTS (
-                          SELECT 1
-                          FROM public.user_department_permissions udp
-                          WHERE udp.user_id = %s
+                    AND c.deleted_at IS NULL
+
+                    -- Department Head cannot edit API candidates
+                    AND COALESCE(c.channel, '') <> 'Candidate Survey'
+
+                    AND EXISTS (
+                        SELECT 1
+                        FROM public.user_department_permissions udp
+                        WHERE udp.user_id = %s
                             AND udp.branch_id = c.branch_id
                             AND udp.department_id = c.department_id
                             AND udp.can_edit = TRUE
-                      )
+                    )
                     """ + (
                         " FOR UPDATE OF c"
                         if request.method == "POST"
@@ -5975,7 +6088,6 @@ def edit_candidate(candidate_id):
                     ),
                     (candidate_id, user_id),
                 )
-
                 edit_permission = cur.fetchone()
 
                 if edit_permission is None:
@@ -6000,7 +6112,7 @@ def edit_candidate(candidate_id):
                             d.name AS department_name,
                             b.name AS branch_name
                         FROM public.candidates c
-                        JOIN public.departments d
+                        LEFT JOIN public.departments d
                             ON d.id = c.department_id
                         LEFT JOIN public.branches b
                             ON b.id = c.branch_id
@@ -6073,7 +6185,7 @@ def edit_candidate(candidate_id):
                         d.name AS department_name,
                         b.name AS branch_name
                     FROM public.candidates c
-                    JOIN public.departments d
+                    LEFT JOIN public.departments d
                         ON d.id = c.department_id
                     LEFT JOIN public.branches b
                         ON b.id = c.branch_id
@@ -6444,12 +6556,16 @@ def edit_candidate(candidate_id):
             # ------------------------------------------
             # Validate position
             # ------------------------------------------
+
             position_id = None
             position_name = None
 
-            if not position_id_raw.isdigit() or int(position_id_raw or "0") <= 0:
+            if not position_id_raw.isdigit() or int(position_id_raw) <= 0:
+
                 errors.append("Please select a valid position.")
+
             else:
+
                 position_id = int(position_id_raw)
 
                 cur.execute(
@@ -6459,8 +6575,8 @@ def edit_candidate(candidate_id):
                         p.department_id
                     FROM public.positions p
                     WHERE p.id = %s
-                      AND p.is_active = TRUE
-                      AND p.deleted_at IS NULL
+                    AND p.is_active = TRUE
+                    AND p.deleted_at IS NULL
                     """,
                     (position_id,),
                 )
@@ -6468,17 +6584,22 @@ def edit_candidate(candidate_id):
                 position_row = cur.fetchone()
 
                 if position_row is None:
-                    errors.append("Selected position is not valid or inactive.")
+
+                    errors.append(
+                        "Selected position is not valid or inactive."
+                    )
+
                 else:
+
                     position_name = position_row[0]
                     position_department_id = position_row[1]
 
-                    # Department/position must match
                     if (
                         department_raw.isdigit()
                         and position_department_id is not None
                         and int(position_department_id) != int(department_raw)
                     ):
+
                         errors.append(
                             "The selected position does not belong "
                             "to the selected department."
@@ -7164,14 +7285,12 @@ def delete_candidate(candidate_id):
 
     return redirect(url_for("candidate.view_candidates"))
 
-
 # --------------------------------------------------
 # VIEW CANDIDATES PAGE
 # URL: /candidates/view
-# Super Admin: All departments
-# Department Head: Own department only
+# Super Admin: All candidates including API candidates
+# Department Head: Assigned manual candidates only
 # --------------------------------------------------
-
 @candidate_bp.route("/candidates/view", methods=["GET"])
 @login_required
 def view_candidates():
@@ -7205,6 +7324,7 @@ def view_candidates():
                     c.status,
                     c.created_at,
                     c.updated_at,
+
                     d.name AS department_name,
                     b.name AS branch_name,
 
@@ -7225,7 +7345,9 @@ def view_candidates():
 
                 FROM public.candidates c
 
-                JOIN public.departments d
+                -- LEFT JOIN allows API candidates
+                -- without department_id to appear.
+                LEFT JOIN public.departments d
                     ON d.id = c.department_id
 
                 LEFT JOIN public.branches b
@@ -7242,17 +7364,29 @@ def view_candidates():
                     WHERE p.user_id = %s
                       AND p.branch_id = c.branch_id
                       AND p.department_id = c.department_id
+
                 ) udp ON TRUE
 
                 WHERE
                     c.deleted_at IS NULL
-                    AND(
+
+                    AND (
+                        -- Super Admin can see all candidates,
+                        -- including API candidates.
                         %s = 'super_admin'
-                        OR EXISTS (
-                            SELECT 1
-                            FROM public.user_departments ud
-                            WHERE ud.user_id = %s
-                              AND ud.department_id = c.department_id
+
+                        OR (
+
+                            -- Department Head cannot see API
+                            -- candidates from Candidate Survey.
+                            COALESCE(c.channel, '') <> 'Candidate Survey'
+
+                            AND EXISTS (
+                                SELECT 1
+                                FROM public.user_departments ud
+                                WHERE ud.user_id = %s
+                                  AND ud.department_id = c.department_id
+                            )
                         )
                     )
 
@@ -7295,6 +7429,7 @@ def view_candidates():
     finally:
         if conn:
             conn.close()
+
 
 # --------------------------------------------------
 # VIEW CANDIDATE DETAILS
@@ -7386,7 +7521,7 @@ def view_candidate(candidate_id):
 
                 FROM public.candidates c
 
-                JOIN public.departments d
+                LEFT JOIN public.departments d
                     ON d.id = c.department_id
 
                 LEFT JOIN public.branches b
@@ -7548,7 +7683,7 @@ def candidate_history(candidate_id):
                     c.department_id,
                     d.name AS department_name
                 FROM public.candidates c
-                JOIN public.departments d
+                LEFT JOIN public.departments d
                     ON d.id = c.department_id
                 WHERE c.id = %s
                 """,
@@ -8030,25 +8165,17 @@ def download_candidate_history_attachment(history_id):
 )
 @login_required
 def candidate_file(candidate_id, file_type):
-    """
-    Supported file_type values:
-        - cv
-        - profile_image   ← အသစ်ထည့်
-        - attachment (attachment_index query param လိုအပ်)
-    """
+    """Serve candidate files. Supports both local paths and external URLs."""
+
+    from flask import redirect
 
     conn = get_connection()
 
     try:
         with conn.cursor() as cur:
 
-            # ------------------------------------------
-            # View permission စစ်ဆေး
-            # ------------------------------------------
             candidate_is_accessible(
-                cur,
-                candidate_id,
-                permission="can_view",
+                cur, candidate_id, permission="can_view",
             )
 
             # ------------------------------------------
@@ -8056,38 +8183,28 @@ def candidate_file(candidate_id, file_type):
             # ------------------------------------------
             if file_type == "cv":
                 cur.execute(
-                    """
-                    SELECT cv_file_path
-                    FROM public.candidates
-                    WHERE id = %s AND deleted_at IS NULL
-                    """,
+                    "SELECT cv_file_path FROM public.candidates "
+                    "WHERE id = %s AND deleted_at IS NULL",
                     (candidate_id,),
                 )
                 row = cur.fetchone()
-
                 if not row or not row[0]:
                     abort(404)
-
-                return _serve_candidate_upload(row[0])
+                return _serve_or_redirect(row[0])
 
             # ------------------------------------------
-            # PROFILE IMAGE  ← အသစ်ထည့်ရန်
+            # PROFILE IMAGE
             # ------------------------------------------
             elif file_type == "profile_image":
                 cur.execute(
-                    """
-                    SELECT profile_image_path
-                    FROM public.candidates
-                    WHERE id = %s AND deleted_at IS NULL
-                    """,
+                    "SELECT profile_image_path FROM public.candidates "
+                    "WHERE id = %s AND deleted_at IS NULL",
                     (candidate_id,),
                 )
                 row = cur.fetchone()
-
                 if not row or not row[0]:
                     abort(404)
-
-                return _serve_candidate_upload(row[0])
+                return _serve_or_redirect(row[0])
 
             # ------------------------------------------
             # ATTACHMENT
@@ -8101,15 +8218,11 @@ def candidate_file(candidate_id, file_type):
                     abort(400)
 
                 cur.execute(
-                    """
-                    SELECT other_attachment_path
-                    FROM public.candidates
-                    WHERE id = %s AND deleted_at IS NULL
-                    """,
+                    "SELECT other_attachment_path FROM public.candidates "
+                    "WHERE id = %s AND deleted_at IS NULL",
                     (candidate_id,),
                 )
                 row = cur.fetchone()
-
                 if not row or not row[0]:
                     abort(404)
 
@@ -8124,7 +8237,7 @@ def candidate_file(candidate_id, file_type):
                 ):
                     abort(404)
 
-                return _serve_candidate_upload(
+                return _serve_or_redirect(
                     attachments[attachment_index]
                 )
 
@@ -8133,6 +8246,41 @@ def candidate_file(candidate_id, file_type):
 
     finally:
         conn.close()
+
+
+def _serve_or_redirect(path_or_url):
+    """
+    Serve a local upload file OR redirect to an external URL.
+
+    - If the value starts with http:// or https://, redirect.
+    - Otherwise, treat it as a relative path under uploads/.
+    """
+    from flask import redirect
+    import os
+
+    if not path_or_url:
+        abort(404)
+
+    # External URL → redirect (browser loads it directly)
+    if path_or_url.startswith(("http://", "https://")):
+        return redirect(path_or_url, code=302)
+
+    # Local relative path
+    upload_root = get_upload_root().resolve()
+    file_path = (upload_root / path_or_url).resolve()
+
+    # Path traversal protection
+    if not file_path.is_relative_to(upload_root):
+        abort(404)
+
+    if not file_path.is_file():
+        abort(404)
+
+    return send_from_directory(
+        directory=str(upload_root),
+        path=path_or_url,
+        as_attachment=False,
+    )
 
 def _serve_candidate_upload(relative_path):
     """app/uploads folder ထဲက candidate file တစ်ခုကို ပြပေးသည်။"""
@@ -8154,6 +8302,7 @@ def _serve_candidate_upload(relative_path):
         path=relative_path,
         as_attachment=False,
     )  
+
 # ==================================================
 # STAGE TIMELINE HELPERS
 # ==================================================
@@ -9574,85 +9723,371 @@ def _extract_text_from_pdf(pdf_bytes):
 #prompt
 
 EXTRACT_PROMPT = r"""
-You are a CV information extraction system.
+You are an expert CV and Resume Information Extraction System.
 
-Your task is to extract information from the CV text.
+Your task is to extract candidate information from the supplied CV text.
 
-IMPORTANT:
 Return ONLY ONE valid JSON object.
 
 Do NOT return:
 - Markdown
-- ```json
-- ```
+- Code fences
 - Explanations
 - Comments
 - Extra text before or after JSON
 
-The JSON must use EXACTLY these keys:
+The JSON MUST contain EXACTLY these keys:
 
-{{
-  "name": null,
-  "phone": null,
-  "email": null,
-  "address": null,
-  "nrc": null,
-  "position": null,
-  "channel": "CV Upload",
-  "confidence": "medium"
-}}
+{
+    "name": null,
+    "phone": null,
+    "email": null,
+    "nrc": null,
+    "address": null,
+    "father_name": null,
+    "date_of_birth": null,
+    "marital_status": null,
+    "religion": null,
+    "ethnicity": null,
+    "height_weight": null,
+    "expected_salary": null,
+    "education": null,
+    "work_experience": null,
+    "other_trainings": null,
+    "confidence": "medium"
+}
 
-RULES:
+EXTRACTION RULES:
 
 1. name
-   - Candidate's full name only.
-   - Do not use company names.
-   - Do not use job titles.
-   - If not clearly found, use null.
+   - Extract the candidate's full name.
+   - Do not use company names or job titles.
+   - If not found, return null.
 
 2. phone
    - Extract the candidate's phone number.
-   - Keep the original format when possible.
-   - If multiple phone numbers exist, choose the first candidate phone number.
-   - If not found, use null.
+   - Preserve the original format.
+   - If multiple numbers exist, choose the candidate's primary number.
+   - If not found, return null.
 
 3. email
    - Extract the candidate's email address.
-   - If not found, use null.
+   - If not found, return null.
 
-4. address
-   - Extract the candidate's address if clearly present.
+4. nrc
+   - Extract NRC, National ID, or identification number.
+   - Preserve the original format.
+   - If not found, return null.
+
+5. address
+   - Extract the candidate's full residential address.
    - Do not invent an address.
-   - If not found, use null.
+   - If not found, return null.
 
-5. nrc
-   - Extract NRC / National ID / Identification number if clearly present.
-   - If not found, use null.
+6. father_name
+   - Extract the candidate's father's name.
+   - If not found, return null.
 
-6. position
-   - Prefer the position/job title the candidate is applying for.
-   - If an applied position is not stated, use the candidate's most recent job title.
-   - If not found, use null.
+7. date_of_birth
+   - Extract the candidate's date of birth.
+   - Return in YYYY-MM-DD format.
+   - Interpret ambiguous dates as DD/MM/YYYY.
+   - If not found, return null.
 
-7. channel
-   - MUST ALWAYS be:
-     "CV Upload"
+8. marital_status
+   - Extract marital status.
+   - Use one of:
+     Single, Married, Divorced, Widowed
+   - Burmese equivalents are acceptable.
+   - If not found, return null.
 
-8. confidence
-   - Use "high" when most important fields are clearly readable.
-   - Use "medium" when some fields are uncertain.
-   - Use "low" when the CV is difficult to read.
+9. religion
+   - Extract religion.
+   - Use one of:
+     Buddhist, Christian, Muslim, Hindu, Other
+   - If not found, return null.
 
-VERY IMPORTANT:
-Use null for missing values.
-Never invent information.
+10. ethnicity
+    - Extract the candidate's ethnicity or race.
+    - If not found, return null.
+
+11. height_weight
+    - Extract height and weight.
+    - Preserve original units.
+    - Example: 5 ft 6 in / 60 kg.
+    - If only one is available, extract that value.
+    - If not found, return null.
+
+12. expected_salary
+    - Extract expected salary.
+    - Preserve currency and amount.
+    - If not found, return null.
+
+13. education
+    - Extract educational qualifications.
+    - Include degrees, certificates, schools, universities
+      and relevant education details when available.
+    - Preserve useful details.
+    - If not found, return null.
+
+14. work_experience
+    - Extract all available work experience.
+    - Include company name, job title, employment period
+      and responsibilities when available.
+    - Preserve multiple employment records.
+    - If not found, return null.
+
+15. other_trainings
+    - Extract training courses, certifications,
+      workshops and professional development.
+    - If not found, return null.
+
+16. confidence
+    - high: Most important information is clearly readable.
+    - medium: Some information is missing or uncertain.
+    - low: CV is difficult to read or contains very little information.
+
+IMPORTANT RULES:
+
+- Extract ONLY information clearly available in the CV.
+- Never guess or invent missing information.
+- Use null for missing values.
+- Preserve meaningful line breaks in long text fields.
+- Do not confuse company names with candidate names.
+- Do not confuse previous job titles with the candidate's name.
+- Return valid JSON that can be parsed using json.loads().
+- Do not omit any of the required JSON keys.
 
 CV TEXT:
 ----------------
 {cv_text}
 ----------------
+
+Return ONLY the JSON object.
 """
 
+
+def _extract_text_from_pdf(pdf_bytes):
+    """
+    Extract text from PDF.
+    1. Normal PDF text extraction.
+    2. OCR fallback for scanned PDFs.
+    """
+
+    text_parts = []
+
+    # STEP 1: Normal PDF text layer
+    try:
+        with pymupdf.open(
+            stream=pdf_bytes,
+            filetype="pdf"
+        ) as doc:
+
+            for page in doc:
+                page_text = page.get_text("text") or ""
+
+                if page_text.strip():
+                    text_parts.append(page_text)
+
+    except Exception:
+        current_app.logger.exception(
+            "PyMuPDF PDF text extraction failed"
+        )
+
+    text = "\n".join(text_parts).strip()
+
+    if len(text) >= MIN_TEXT_CHARS:
+        return text, "text"
+
+    # STEP 2: OCR fallback
+    try:
+        images = convert_from_bytes(
+            pdf_bytes,
+            dpi=200
+        )
+
+        ocr_parts = []
+
+        for image in images:
+            try:
+                ocr_text = pytesseract.image_to_string(
+                    image,
+                    lang="eng+mya"
+                )
+            except Exception:
+                # Fallback if Burmese language data is unavailable
+                ocr_text = pytesseract.image_to_string(
+                    image,
+                    lang="eng"
+                )
+
+            if ocr_text:
+                ocr_parts.append(ocr_text)
+
+        ocr_text = "\n".join(ocr_parts).strip()
+
+        if len(ocr_text) >= 20:
+            return ocr_text, "ocr"
+
+    except Exception:
+        current_app.logger.exception(
+            "PDF OCR fallback failed"
+        )
+
+    if text:
+        return text, "text"
+
+    return "", "none"
+
+
+# ============================================================
+# IMAGE OCR
+# ============================================================
+
+def _extract_text_from_image(image_bytes):
+    """
+    Extract text from JPG, JPEG, PNG, WEBP using OCR.
+    Supports English and Burmese when language data is installed.
+    """
+
+    try:
+        image = Image.open(
+            BytesIO(image_bytes)
+        )
+
+        # Normalize image format for OCR
+        image = image.convert("RGB")
+
+        try:
+            text = pytesseract.image_to_string(
+                image,
+                lang="eng+mya"
+            )
+        except Exception:
+            text = pytesseract.image_to_string(
+                image,
+                lang="eng"
+            )
+
+        return (text or "").strip(), "ocr"
+
+    except Exception:
+        current_app.logger.exception(
+            "Image OCR extraction failed"
+        )
+
+        raise ValueError(
+            "Could not read the uploaded image."
+        )
+
+
+# ============================================================
+# DOCX TEXT EXTRACTION
+# ============================================================
+
+def _extract_text_from_docx(docx_bytes):
+    """
+    Extract text from DOCX paragraphs and tables.
+    """
+
+    try:
+        document = Document(
+            BytesIO(docx_bytes)
+        )
+
+        text_parts = []
+
+        # Extract paragraphs
+        for paragraph in document.paragraphs:
+            value = (paragraph.text or "").strip()
+
+            if value:
+                text_parts.append(value)
+
+        # Extract tables
+        for table in document.tables:
+            for row in table.rows:
+
+                row_values = []
+
+                for cell in row.cells:
+                    value = (cell.text or "").strip()
+
+                    if value:
+                        row_values.append(value)
+
+                if row_values:
+                    text_parts.append(
+                        " | ".join(row_values)
+                    )
+
+        text = "\n".join(text_parts).strip()
+
+        return text, "docx"
+
+    except Exception:
+        current_app.logger.exception(
+            "DOCX text extraction failed"
+        )
+
+        raise ValueError(
+            "Could not read the uploaded DOCX file."
+        )
+
+
+# ============================================================
+# UNIVERSAL FILE TEXT EXTRACTION
+# ============================================================
+
+def _extract_text_from_file(file_bytes, filename):
+    """
+    Automatically detect file type and extract text.
+
+    Supported:
+    - PDF
+    - DOCX
+    - JPG
+    - JPEG
+    - PNG
+    - WEBP
+    """
+
+    if not file_bytes:
+        raise ValueError(
+            "Uploaded file is empty."
+        )
+
+    extension = Path(
+        filename or ""
+    ).suffix.lower()
+
+    # PDF
+    if extension == ".pdf":
+        return _extract_text_from_pdf(
+            file_bytes
+        )
+
+    # DOCX
+    if extension == ".docx":
+        return _extract_text_from_docx(
+            file_bytes
+        )
+
+    # Images
+    if extension in (
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".webp",
+    ):
+        return _extract_text_from_image(
+            file_bytes
+        )
+
+    raise ValueError(
+        "Unsupported file type. "
+        "PDF, DOCX, JPG, JPEG, PNG and WEBP only."
+    )
 
 # ============================================================
 # CLEAN LLM OUTPUT
@@ -9789,80 +10224,173 @@ def _clean_llm_json(raw):
 # NORMALIZE EXTRACTED DATA
 # ============================================================
 
+
 def _normalize_extracted_data(data):
     """
-    Validate and normalize the model response.
+    Validate and normalize all extracted CV information.
     """
 
     if not isinstance(data, dict):
         raise ValueError(
-            "AI response is not a JSON object"
+            "AI response is not a JSON object."
         )
 
-    allowed_fields = {
-        "name",
-        "phone",
-        "email",
-        "address",
-        "nrc",
-        "position",
+    field_limits = {
+        "name": 150,
+        "phone": 30,
+        "email": 255,
+        "nrc": 50,
+        "address": 5000,
+        "father_name": 150,
+        "date_of_birth": 20,
+        "marital_status": 30,
+        "religion": 100,
+        "ethnicity": 100,
+        "height_weight": 100,
+        "expected_salary": 100,
+        "education": 255,
+        "work_experience": 10000,
+        "other_trainings": 10000,
     }
 
     cleaned = {}
 
-    # --------------------------------------------------------
-    # Normal fields
-    # --------------------------------------------------------
+    # --------------------------------------------------
+    # Clean extracted values
+    # --------------------------------------------------
 
-    for field in allowed_fields:
+    for field, max_length in field_limits.items():
 
         value = data.get(field)
 
-        if value is None:
+        if value is None or isinstance(value, (dict, list)):
             cleaned[field] = None
             continue
 
-        if isinstance(value, str):
+        value = str(value).strip()
 
-            value = value.strip()
+        if value.lower() in (
+            "",
+            "null",
+            "none",
+            "n/a",
+            "na",
+            "-",
+        ):
+            cleaned[field] = None
+            continue
 
-            cleaned[field] = value if value else None
+        cleaned[field] = value[:max_length]
+
+    # --------------------------------------------------
+    # Normalize marital status
+    # --------------------------------------------------
+
+    value = cleaned["marital_status"]
+
+    if value:
+        v = value.lower()
+
+        if v in ("single", "unmarried", "s", "မရှိ"):
+            cleaned["marital_status"] = "မရှိ"
+
+        elif v in ("married", "m", "ရှိ"):
+            cleaned["marital_status"] = "ရှိ"
+
+        elif v in ("divorced", "widowed", "d", "w"):
+            cleaned["marital_status"] = "မရှိ"
 
         else:
+            cleaned["marital_status"] = None
 
-            # Never pass numbers/lists/dicts into form fields.
-            cleaned[field] = str(value).strip() or None
+    # --------------------------------------------------
+    # Normalize religion
+    # --------------------------------------------------
 
-    # --------------------------------------------------------
-    # Channel
-    # --------------------------------------------------------
+    value = cleaned["religion"]
 
-    # Always force this value.
-    # We don't trust the AI for this field.
+    if value:
+        v = value.lower()
 
-    cleaned["channel"] = "CV Upload"
+        if "budd" in v or "ဗုဒ္ဓ" in v:
+            cleaned["religion"] = "ဗုဒ္ဓဘာသာ"
 
-    # --------------------------------------------------------
+        elif "christ" in v or "ခရစ်" in v:
+            cleaned["religion"] = "ခရစ်ယာန်"
+
+        elif (
+            "islam" in v
+            or "muslim" in v
+            or "အစ္စလာမ်" in v
+        ):
+            cleaned["religion"] = "အစ္စလာမ်"
+
+        elif "hindu" in v or "ဟိန္ဒူ" in v:
+            cleaned["religion"] = "ဟိန္ဒူ"
+
+        elif v in ("other", "others", "အခြား"):
+            cleaned["religion"] = "အခြား"
+
+        else:
+            cleaned["religion"] = None
+
+    # --------------------------------------------------
+    # Normalize date of birth
+    # --------------------------------------------------
+
+    value = cleaned["date_of_birth"]
+
+    if value:
+        try:
+            from datetime import datetime
+
+            parsed_date = None
+
+            formats = (
+                "%Y-%m-%d",
+                "%d/%m/%Y",
+                "%d-%m-%Y",
+                "%d %B %Y",
+                "%d %b %Y",
+                "%B %d, %Y",
+                "%b %d, %Y",
+            )
+
+            for fmt in formats:
+                try:
+                    parsed_date = datetime.strptime(
+                        value,
+                        fmt
+                    )
+                    break
+                except ValueError:
+                    continue
+
+            cleaned["date_of_birth"] = (
+                parsed_date.strftime("%Y-%m-%d")
+                if parsed_date
+                else None
+            )
+
+        except Exception:
+            cleaned["date_of_birth"] = None
+
+    # --------------------------------------------------
     # Confidence
-    # --------------------------------------------------------
+    # --------------------------------------------------
 
-    confidence = data.get(
-        "confidence",
-        "medium"
-    )
+    confidence = data.get("confidence", "medium")
 
     if not isinstance(confidence, str):
         confidence = "medium"
 
     confidence = confidence.strip().lower()
 
-    if confidence not in {
-        "high",
-        "medium",
-        "low",
-    }:
+    if confidence not in ("high", "medium", "low"):
         confidence = "medium"
+
     cleaned["confidence"] = confidence
+
     return cleaned
 
 
@@ -10078,165 +10606,330 @@ def _normalize_extracted_data(data):
 # EXTRACT CANDIDATE FROM CV - OPENROUTER API
 # ============================================================
 
+
 @candidate_bp.route("/candidates/extract-cv", methods=["POST"])
 @login_required
 def extract_candidate_from_cv():
     """
-    Extract candidate information from an uploaded PDF CV using OpenRouter.
+    Extract candidate information from PDF, DOCX and image CVs
+    using OpenRouter.
+
+    Supported files:
+        PDF, DOCX, JPG, JPEG, PNG, WEBP
 
     Returns JSON:
-    {
-        "ok": true,
-        "fields": {
-            "name": ...,
-            "phone": ...,
-            "email": ...,
-            "nrc": ...,
-            "address": ...,
-            "father_name": ...,
-            "date_of_birth": ...,
-            "marital_status": ...,
-            "religion": ...,
-            "ethnicity": ...,
-            "height_weight": ...,
-            "expected_salary": ...,
-            "education": ...,
-            "work_experience": ...,
-            "other_trainings": ...,
-            "confidence": "high" | "medium" | "low"
+        {
+            "ok": true,
+            "fields": {
+                "name": null,
+                "phone": null,
+                "email": null,
+                "nrc": null,
+                "address": null,
+                "father_name": null,
+                "date_of_birth": null,
+                "marital_status": null,
+                "religion": null,
+                "ethnicity": null,
+                "height_weight": null,
+                "expected_salary": null,
+                "education": null,
+                "work_experience": null,
+                "other_trainings": null,
+                "confidence": "high"
+            }
         }
-    }
     """
 
     import json as _json
     import re as _re
     import os as _os
+    from pathlib import Path as _Path
+    from datetime import datetime as _datetime
 
     # --------------------------------------------------
     # 1. Validate upload
     # --------------------------------------------------
+
     cv_file = request.files.get("cv_file")
 
     if not cv_file or not cv_file.filename:
         return jsonify({
             "ok": False,
-            "error": "Please upload a PDF CV file."
+            "error": "Please upload a CV file."
         }), 400
 
-    if not cv_file.filename.lower().endswith(".pdf"):
+    allowed_extensions = {
+        ".pdf",
+        ".docx",
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".webp",
+    }
+
+    extension = _Path(
+        cv_file.filename
+    ).suffix.lower()
+
+    if extension not in allowed_extensions:
         return jsonify({
             "ok": False,
-            "error": "Only PDF files are supported for CV extraction."
+            "error": (
+                "Unsupported file type. "
+                "PDF, DOCX, JPG, JPEG, PNG and WEBP "
+                "files are supported."
+            )
         }), 400
 
+    # --------------------------------------------------
+    # 2. Read uploaded file
+    # --------------------------------------------------
+
     try:
-        pdf_bytes = cv_file.read()
+        file_bytes = cv_file.read()
+
     except Exception:
-        current_app.logger.exception("Failed to read uploaded CV")
+        current_app.logger.exception(
+            "Failed to read uploaded CV"
+        )
+
         return jsonify({
             "ok": False,
             "error": "Could not read the uploaded CV file."
         }), 400
 
-    if not pdf_bytes:
+    if not file_bytes:
         return jsonify({
             "ok": False,
             "error": "The uploaded CV file is empty."
         }), 400
 
-    if len(pdf_bytes) > MAX_CV_BYTES:
+    if len(file_bytes) > MAX_CV_BYTES:
         return jsonify({
             "ok": False,
             "error": "CV file must not exceed 10 MB."
         }), 400
 
     # --------------------------------------------------
-    # 2. Extract text from PDF (text layer + OCR fallback)
+    # 3. Extract text according to file type
+    #
+    # Requires existing helper:
+    # _extract_text_from_file(file_bytes, filename)
     # --------------------------------------------------
+
     try:
-        text, source = _extract_text_from_pdf(pdf_bytes)
+        text, source = _extract_text_from_file(
+            file_bytes,
+            cv_file.filename
+        )
+
     except Exception:
-        current_app.logger.exception("CV text extraction failed")
+        current_app.logger.exception(
+            "CV text extraction failed: file_type=%s",
+            extension
+        )
+
         return jsonify({
             "ok": False,
-            "error": "Could not read this PDF."
+            "error": (
+                "Could not extract text from this CV file. "
+                "Please upload another file or enter details manually."
+            )
         }), 422
 
     if not text or len(text.strip()) < 20:
         return jsonify({
             "ok": False,
             "error": (
-                "Could not read enough text from this PDF. "
-                "The PDF may be scanned, encrypted, or too low quality. "
-                "Please fill the form manually."
+                "Could not read enough text from this CV. "
+                "The file may be scanned, encrypted, "
+                "or too low quality. "
+                "Please upload a clearer CV or fill the form manually."
             )
         }), 422
 
-    # Cap text size sent to the model
+    # --------------------------------------------------
+    # 4. Prepare extracted text
+    # --------------------------------------------------
+
     trimmed = text[:20000]
+
     if len(text) > 20000:
         trimmed += "\n\n[...truncated...]"
 
     current_app.logger.info(
-        "CV extraction started: provider=openrouter model=%s source=%s text_length=%s",
+        "CV extraction started: "
+        "provider=openrouter model=%s file_type=%s "
+        "source=%s text_length=%s",
         OPENROUTER_MODEL,
+        extension,
         source,
         len(text),
     )
 
     # --------------------------------------------------
-    # 3. Build the prompt
+    # 5. Build extraction prompt
     # --------------------------------------------------
-    prompt = """You are an information extraction assistant.
-Extract the following candidate information from the CV text below.
-Return ONLY a single valid JSON object. No markdown, no comments, no extra text.
 
-Fields to extract:
+    prompt = r"""
+You are an expert CV and Resume Information Extraction System.
+
+Your task is to extract candidate information from the CV text.
+
+Return ONLY ONE valid JSON object.
+
+Do NOT return:
+- Markdown
+- ```json
+- ```
+- Explanations
+- Comments
+- Extra text before or after JSON
+
+The JSON MUST contain EXACTLY these keys:
+
 {
-  "name": "full name (string or null)",
-  "phone": "phone number (digits or with separators; string or null)",
-  "email": "email address (string or null)",
-  "nrc": "NRC number (string or null)",
-  "address": "full address (string or null)",
-  "father_name": "father's name (string or null)",
-  "date_of_birth": "date of birth in YYYY-MM-DD format (string or null)",
-  "marital_status": "must be one of: Single, Married, Divorced, Widowed (string or null)",
-  "religion": "must be one of: Buddhist, Christian, Muslim, Hindu, Other (string or null)",
-  "ethnicity": "ethnic group or nationality, e.g. Burmese, Shan, Karen (string or null)",
-  "height_weight": "height and/or weight, e.g. \\"5 ft 6 in / 60 kg\\" (string or null)",
-  "expected_salary": "expected salary, e.g. \\"500,000 MMK\\" (string or null)",
-  "education": "highest education or list of degrees (string or null)",
-  "work_experience": "all work experience sections combined (string or null)",
-  "other_trainings": "trainings and certifications (string or null)",
-  "confidence": "high, medium, or low — overall confidence in the extraction"
+    "name": null,
+    "phone": null,
+    "email": null,
+    "nrc": null,
+    "address": null,
+    "father_name": null,
+    "date_of_birth": null,
+    "marital_status": null,
+    "religion": null,
+    "ethnicity": null,
+    "height_weight": null,
+    "expected_salary": null,
+    "education": null,
+    "work_experience": null,
+    "other_trainings": null,
+    "confidence": "medium"
 }
 
-Rules:
-- Only extract values that are clearly present in the CV text.
-- If a field is not present, set it to null.
-- Do NOT guess or invent data.
-- For date_of_birth, convert to YYYY-MM-DD. If the format is ambiguous, use DD/MM/YYYY interpretation.
-- For marital_status, map any wording to the nearest allowed value (e.g. "မရှိ" -> "Single", "ရှိ" -> "Married").
-- For religion, map Burmese terms to the allowed values (e.g. "ဗုဒ္ဓဘာသာ" -> "Buddhist", "ခရစ်ယာန်" -> "Christian", "အစ္စလာမ်" -> "Muslim", "ဟိန္ဒူ" -> "Hindu").
-- Preserve line breaks inside multi-line fields as \\n.
-- Output must be parseable by json.loads().
+EXTRACTION RULES:
+
+1. name
+   - Extract the candidate's full name.
+   - Do not use company names or job titles.
+   - If not found, return null.
+
+2. phone
+   - Extract the candidate's phone number.
+   - Preserve the original format.
+   - If multiple numbers exist, choose the candidate's primary number.
+   - If not found, return null.
+
+3. email
+   - Extract the candidate's email address.
+   - If not found, return null.
+
+4. nrc
+   - Extract NRC, National ID, or identification number.
+   - Preserve the original format.
+   - If not found, return null.
+
+5. address
+   - Extract the candidate's full residential address.
+   - Do not invent an address.
+   - If not found, return null.
+
+6. father_name
+   - Extract the candidate's father's name.
+   - If not found, return null.
+
+7. date_of_birth
+   - Extract the candidate's date of birth.
+   - Return in YYYY-MM-DD format.
+   - Interpret ambiguous dates as DD/MM/YYYY.
+   - If not found, return null.
+
+8. marital_status
+   - Extract marital status.
+   - Use one of:
+     Single, Married, Divorced, Widowed
+   - Burmese equivalents are acceptable.
+   - If not found, return null.
+
+9. religion
+   - Extract religion.
+   - Use one of:
+     Buddhist, Christian, Muslim, Hindu, Other
+   - If not found, return null.
+
+10. ethnicity
+    - Extract the candidate's ethnicity or race.
+    - If not found, return null.
+
+11. height_weight
+    - Extract height and weight.
+    - Preserve original units.
+    - Example: 5 ft 6 in / 60 kg.
+    - If only one is available, extract that value.
+    - If not found, return null.
+
+12. expected_salary
+    - Extract expected salary.
+    - Preserve currency and amount.
+    - If not found, return null.
+
+13. education
+    - Extract educational qualifications.
+    - Include degrees, certificates, schools and universities
+      when available.
+    - If not found, return null.
+
+14. work_experience
+    - Extract all available work experience.
+    - Include company name, job title, employment period
+      and responsibilities when available.
+    - Preserve multiple employment records.
+    - If not found, return null.
+
+15. other_trainings
+    - Extract training courses, certifications,
+      workshops and professional development.
+    - If not found, return null.
+
+16. confidence
+    - high: Most important information is clearly readable.
+    - medium: Some information is missing or uncertain.
+    - low: CV is difficult to read or contains very little information.
+
+IMPORTANT:
+- Extract ONLY information clearly available in the CV.
+- Never guess or invent missing information.
+- Use null for missing values.
+- Preserve meaningful line breaks in long text fields.
+- Do not confuse company names with candidate names.
+- Do not confuse previous job titles with candidate names.
+- Do not omit any required JSON keys.
+- Output must be valid JSON parseable by json.loads().
 
 CV TEXT:
-\"\"\"
-{text}
-\"\"\"
+----------------
+""" + trimmed + r"""
+----------------
 
-Return ONLY the JSON object now.
-""".replace("{text}", trimmed)
+Return ONLY the JSON object.
+"""
 
     # --------------------------------------------------
-    # 4. Validate OpenRouter configuration
+    # 6. Validate OpenRouter configuration
     # --------------------------------------------------
-    openrouter_url = OPENROUTER_URL.strip()
 
-    openrouter_key = OPENROUTER_API_KEY.strip()
+    openrouter_url = (
+        OPENROUTER_URL or ""
+    ).strip()
 
-    openrouter_model = OPENROUTER_MODEL.strip()
+    openrouter_key = (
+        OPENROUTER_API_KEY or ""
+    ).strip()
+
+    openrouter_model = (
+        OPENROUTER_MODEL or ""
+    ).strip()
 
     if not openrouter_url:
         return jsonify({
@@ -10260,17 +10953,21 @@ Return ONLY the JSON object now.
         }), 500
 
     # --------------------------------------------------
-    # 5. Build OpenRouter payload (Chat Completions API)
+    # 7. Build OpenRouter payload
     # --------------------------------------------------
+
     payload = {
         "model": openrouter_model,
+
         "messages": [
             {
                 "role": "system",
                 "content": (
-                    "You are a CV data extraction system. "
-                    "Return only valid JSON. "
-                    "Never return markdown, code fences, or explanations."
+                    "You are an expert CV data extraction system. "
+                    "Extract all requested candidate information. "
+                    "Return only one valid JSON object. "
+                    "Never return Markdown, code fences or explanations. "
+                    "Never invent missing information."
                 ),
             },
             {
@@ -10278,16 +10975,20 @@ Return ONLY the JSON object now.
                 "content": prompt,
             },
         ],
+
         "temperature": 0.0,
-        "max_tokens": 1500,
-        "response_format": {"type": "json_object"},
+
+        "max_tokens": 2500,
+
+        "response_format": {
+            "type": "json_object"
+        },
     }
 
     headers = {
         "Authorization": f"Bearer {openrouter_key}",
         "Content-Type": "application/json",
         "Accept": "application/json",
-        # Optional: OpenRouter recommends these for analytics/routing
         "HTTP-Referer": request.host_url.rstrip("/"),
         "X-Title": "Recruitment Candidate CV Extract",
     }
@@ -10297,8 +10998,9 @@ Return ONLY the JSON object now.
     )
 
     # --------------------------------------------------
-    # 6. Call OpenRouter
+    # 8. Call OpenRouter
     # --------------------------------------------------
+
     try:
         response = requests.post(
             openrouter_url,
@@ -10306,7 +11008,9 @@ Return ONLY the JSON object now.
             json=payload,
             timeout=openrouter_timeout,
         )
+
         response.raise_for_status()
+
         result = response.json()
 
     except requests.exceptions.Timeout:
@@ -10314,6 +11018,7 @@ Return ONLY the JSON object now.
             "OpenRouter request timed out after %ss",
             openrouter_timeout,
         )
+
         return jsonify({
             "ok": False,
             "error": (
@@ -10324,13 +11029,17 @@ Return ONLY the JSON object now.
 
     except requests.exceptions.HTTPError as exc:
         http_response = exc.response
+
         status_code = (
             http_response.status_code
-            if http_response is not None else 502
+            if http_response is not None
+            else 502
         )
+
         response_text = (
             http_response.text[:500]
-            if http_response is not None else str(exc)
+            if http_response is not None
+            else str(exc)
         )
 
         current_app.logger.error(
@@ -10349,8 +11058,10 @@ Return ONLY the JSON object now.
 
     except requests.exceptions.RequestException as exc:
         current_app.logger.exception(
-            "OpenRouter request failed: %s", exc
+            "OpenRouter request failed: %s",
+            exc
         )
+
         return jsonify({
             "ok": False,
             "error": (
@@ -10363,42 +11074,43 @@ Return ONLY the JSON object now.
         current_app.logger.exception(
             "Unexpected error calling OpenRouter"
         )
+
         return jsonify({
             "ok": False,
             "error": "AI service error. Check the server log."
         }), 500
 
     # --------------------------------------------------
-    # 7. Extract content from OpenRouter response
+    # 9. Extract content from OpenRouter response
     # --------------------------------------------------
-    # OpenRouter returns an OpenAI-compatible response:
-    # {
-    #   "choices": [
-    #       { "message": { "role": "assistant", "content": "..." } }
-    #   ]
-    # }
 
     raw_text = ""
 
     try:
         choices = result.get("choices") or []
+
         if not choices:
             current_app.logger.warning(
                 "OpenRouter returned no choices: %s",
                 str(result)[:500],
             )
+
             return jsonify({
                 "ok": False,
                 "error": "The AI model returned an empty response."
             }), 500
 
         message = choices[0].get("message") or {}
-        raw_text = (message.get("content") or "").strip()
+
+        raw_text = (
+            message.get("content") or ""
+        ).strip()
 
     except Exception:
         current_app.logger.exception(
             "Failed to parse OpenRouter response structure"
         )
+
         return jsonify({
             "ok": False,
             "error": "Unexpected AI response format."
@@ -10411,26 +11123,35 @@ Return ONLY the JSON object now.
         }), 500
 
     # --------------------------------------------------
-    # 8. Parse JSON response (with salvage fallback)
+    # 10. Parse JSON response
     # --------------------------------------------------
+
     parsed = None
 
     try:
         parsed = _clean_llm_json(raw_text)
-    except ValueError as exc:
-        # Fallback: try to find outermost JSON object
-        json_match = _re.search(r"\{[\s\S]*\}", raw_text)
+
+    except ValueError:
+        json_match = _re.search(
+            r"\{[\s\S]*\}",
+            raw_text
+        )
+
         if json_match:
             try:
-                parsed = _json.loads(json_match.group(0))
+                parsed = _json.loads(
+                    json_match.group(0)
+                )
+
             except _json.JSONDecodeError:
                 parsed = None
 
         if not isinstance(parsed, dict):
             current_app.logger.warning(
                 "OpenRouter returned non-JSON: %s",
-                raw_text[:500],
+                raw_text[:1000],
             )
+
             return jsonify({
                 "ok": False,
                 "error": (
@@ -10449,138 +11170,255 @@ Return ONLY the JSON object now.
         }), 500
 
     # --------------------------------------------------
-    # 9. Normalize / sanitize values
+    # 11. Clean extracted values
     # --------------------------------------------------
+
     def _clean(value, max_len=None):
+
         if value is None:
             return None
+
         if isinstance(value, (dict, list)):
             return None
-        s = str(value).strip()
-        if not s or s.lower() in ("null", "none", "n/a", "na", "-"):
+
+        value = str(value).strip()
+
+        if value.lower() in (
+            "",
+            "null",
+            "none",
+            "n/a",
+            "na",
+            "-",
+        ):
             return None
-        if max_len and len(s) > max_len:
-            s = s[:max_len]
-        return s
+
+        if max_len and len(value) > max_len:
+            value = value[:max_len]
+
+        return value
+
+    # --------------------------------------------------
+    # 12. Normalize marital status
+    # --------------------------------------------------
 
     def _normalize_marital(value):
+
         if not value:
             return None
-        v = str(value).strip().lower()
-        if v in ("single", "မရှိ", "unmarried", "s"):
+
+        value = str(value).strip().lower()
+
+        if value in (
+            "single",
+            "unmarried",
+            "s",
+            "မရှိ",
+        ):
             return "မရှိ"
-        if v in ("married", "ရှိ", "m"):
+
+        if value in (
+            "married",
+            "m",
+            "ရှိ",
+        ):
             return "ရှိ"
-        if v in ("divorced", "d"):
+
+        if value in (
+            "divorced",
+            "d",
+            "widowed",
+            "w",
+        ):
             return "မရှိ"
-        if v in ("widowed", "w"):
-            return "မရှိ"
+
         return None
+
+    # --------------------------------------------------
+    # 13. Normalize religion
+    # --------------------------------------------------
 
     def _normalize_religion(value):
+
         if not value:
             return None
-        v = str(value).strip().lower()
-        if "budd" in v or "ဗုဒ္ဓ" in v:
+
+        value = str(value).strip().lower()
+
+        if "budd" in value or "ဗုဒ္ဓ" in value:
             return "ဗုဒ္ဓဘာသာ"
-        if "christ" in v or "ခရစ်" in v:
+
+        if "christ" in value or "ခရစ်" in value:
             return "ခရစ်ယာန်"
-        if "islam" in v or "muslim" in v or "အစ္စလာမ်" in v:
+
+        if (
+            "islam" in value
+            or "muslim" in value
+            or "အစ္စလာမ်" in value
+        ):
             return "အစ္စလာမ်"
-        if "hindu" in v or "ဟိန္ဒူ" in v:
+
+        if "hindu" in value or "ဟိန္ဒူ" in value:
             return "ဟိန္ဒူ"
-        return "အခြား"
 
-    def _normalize_date(value):
-        if not value:
-            return None
-        s = str(value).strip()
-
-        # Already YYYY-MM-DD
-        if _re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
-            return s
-
-        # DD/MM/YYYY or MM/DD/YYYY
-        m = _re.fullmatch(
-            r"(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})",
-            s
-        )
-        if m:
-            a, b, y = map(int, m.groups())
-            if a > 12:
-                d, mo = a, b
-            elif b > 12:
-                mo, d = a, b
-            else:
-                d, mo = a, b  # DD/MM default
-            return f"{y:04d}-{mo:02d}-{d:02d}"
-
-        # Month name formats
-        months = {
-            "jan": 1, "january": 1,
-            "feb": 2, "february": 2,
-            "mar": 3, "march": 3,
-            "apr": 4, "april": 4,
-            "may": 5,
-            "jun": 6, "june": 6,
-            "jul": 7, "july": 7,
-            "aug": 8, "august": 8,
-            "sep": 9, "sept": 9, "september": 9,
-            "oct": 10, "october": 10,
-            "nov": 11, "november": 11,
-            "dec": 12, "december": 12,
-        }
-        m = _re.fullmatch(
-            r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})",
-            s
-        )
-        if m:
-            d, mon, y = m.groups()
-            mo = months.get(mon.lower())
-            if mo:
-                return f"{int(y):04d}-{mo:02d}-{int(d):02d}"
-        m = _re.fullmatch(
-            r"([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})",
-            s
-        )
-        if m:
-            mon, d, y = m.groups()
-            mo = months.get(mon.lower())
-            if mo:
-                return f"{int(y):04d}-{mo:02d}-{int(d):02d}"
+        if value in ("other", "others", "အခြား"):
+            return "အခြား"
 
         return None
 
+    # --------------------------------------------------
+    # 14. Normalize date of birth
+    # --------------------------------------------------
+
+    def _normalize_date(value):
+
+        if not value:
+            return None
+
+        value = str(value).strip()
+
+        formats = (
+            "%Y-%m-%d",
+            "%d/%m/%Y",
+            "%d-%m-%Y",
+            "%d %B %Y",
+            "%d %b %Y",
+            "%B %d, %Y",
+            "%b %d, %Y",
+        )
+
+        for date_format in formats:
+            try:
+                parsed_date = _datetime.strptime(
+                    value,
+                    date_format
+                )
+
+                return parsed_date.strftime(
+                    "%Y-%m-%d"
+                )
+
+            except ValueError:
+                continue
+
+        return None
+
+    # --------------------------------------------------
+    # 15. Build normalized fields
+    # --------------------------------------------------
+
     fields = {
-        "name": _clean(parsed.get("name"), 150),
-        "phone": _clean(parsed.get("phone"), 30),
-        "email": _clean(parsed.get("email"), 255),
-        "nrc": _clean(parsed.get("nrc"), 50),
-        "address": _clean(parsed.get("address"), 5000),
-        "father_name": _clean(parsed.get("father_name"), 150),
-        "date_of_birth": _normalize_date(parsed.get("date_of_birth")),
-        "marital_status": _normalize_marital(parsed.get("marital_status")),
-        "religion": _normalize_religion(parsed.get("religion")),
-        "ethnicity": _clean(parsed.get("ethnicity"), 100),
-        "height_weight": _clean(parsed.get("height_weight"), 100),
-        "expected_salary": _clean(parsed.get("expected_salary"), 100),
-        "education": _clean(parsed.get("education"), 255),
-        "work_experience": _clean(parsed.get("work_experience"), 10000),
-        "other_trainings": _clean(parsed.get("other_trainings"), 10000),
+        "name": _clean(
+            parsed.get("name"),
+            150
+        ),
+
+        "phone": _clean(
+            parsed.get("phone"),
+            30
+        ),
+
+        "email": _clean(
+            parsed.get("email"),
+            255
+        ),
+
+        "nrc": _clean(
+            parsed.get("nrc"),
+            50
+        ),
+
+        "address": _clean(
+            parsed.get("address"),
+            5000
+        ),
+
+        "father_name": _clean(
+            parsed.get("father_name"),
+            150
+        ),
+
+        "date_of_birth": _normalize_date(
+            parsed.get("date_of_birth")
+        ),
+
+        "marital_status": _normalize_marital(
+            parsed.get("marital_status")
+        ),
+
+        "religion": _normalize_religion(
+            parsed.get("religion")
+        ),
+
+        "ethnicity": _clean(
+            parsed.get("ethnicity"),
+            100
+        ),
+
+        "height_weight": _clean(
+            parsed.get("height_weight"),
+            100
+        ),
+
+        "expected_salary": _clean(
+            parsed.get("expected_salary"),
+            100
+        ),
+
+        "education": _clean(
+            parsed.get("education"),
+            255
+        ),
+
+        "work_experience": _clean(
+            parsed.get("work_experience"),
+            10000
+        ),
+
+        "other_trainings": _clean(
+            parsed.get("other_trainings"),
+            10000
+        ),
+
         "confidence": (
-            str(parsed.get("confidence") or "medium").strip().lower()
-            if parsed.get("confidence") else "medium"
+            str(
+                parsed.get("confidence") or "medium"
+            ).strip().lower()
         ),
     }
 
-    if fields["confidence"] not in ("high", "medium", "low"):
+    # --------------------------------------------------
+    # 16. Validate confidence
+    # --------------------------------------------------
+
+    if fields["confidence"] not in (
+        "high",
+        "medium",
+        "low",
+    ):
         fields["confidence"] = "medium"
 
+    # --------------------------------------------------
+    # 17. Log extraction result
+    # --------------------------------------------------
+
     current_app.logger.info(
-        "CV extraction complete: provider=openrouter user_id=%s fields=%s",
+        "CV extraction complete: "
+        "provider=openrouter user_id=%s "
+        "file_type=%s source=%s fields=%s",
         session.get("user_id"),
-        {k: bool(v) for k, v in fields.items() if k != "confidence"},
+        extension,
+        source,
+        {
+            key: bool(value)
+            for key, value in fields.items()
+            if key != "confidence"
+        },
     )
+
+    # --------------------------------------------------
+    # 18. Return JSON
+    # --------------------------------------------------
 
     return jsonify({
         "ok": True,
