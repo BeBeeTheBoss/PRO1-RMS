@@ -208,3 +208,29 @@ pytesseract.pytesseract.TesseractNotFoundError: C:\Program Files\Tesseract-OCR\t
 [2026-12-07 16:08:52,705] INFO [werkzeug] 127.0.0.1 - - [07/Dec/2026 16:08:52] "[35m[1mPOST /api/candidates/add HTTP/1.0[0m" 201 -
 [2026-12-07 16:21:49,350] INFO [werkzeug] 127.0.0.1 - - [07/Dec/2026 16:21:49] "[31m[1mGET /api/candidates/add HTTP/1.0[0m" 405 -
 >>>>>>> f0c2eab5d8f14d017196b52a82cee525d4ba5e88
+[2026-12-07 16:32:27,224] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-07 16:32:27,224] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-07 16:32:27,225] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-07 16:32:27,225] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-07 16:32:27,226] INFO [apscheduler.scheduler] Scheduler started
+[2026-12-07 16:32:27,226] INFO [app.interview_reminders] Interview Reminder Scheduler started.
+[2026-12-07 16:32:27,227] INFO [app.interview_reminders] Daily reminder: 09:00 AM Asia/Yangon
+[2026-12-07 16:32:27,227] INFO [app.interview_reminders] Overdue reminder: 09:00 AM Asia/Yangon
+[2026-12-07 16:32:27,238] INFO [werkzeug] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:8080
+ * Running on http://178.128.210.194:8080
+[2026-12-07 16:32:27,239] INFO [werkzeug] [33mPress CTRL+C to quit[0m
+[2026-12-07 16:44:24,120] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-07 16:44:24,120] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-07 16:44:24,121] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-07 16:44:24,121] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-07 16:44:24,121] INFO [apscheduler.scheduler] Scheduler started
+[2026-12-07 16:44:24,122] INFO [app.interview_reminders] Interview Reminder Scheduler started.
+[2026-12-07 16:44:24,122] INFO [app.interview_reminders] Daily reminder: 09:00 AM Asia/Yangon
+[2026-12-07 16:44:24,122] INFO [app.interview_reminders] Overdue reminder: 09:00 AM Asia/Yangon
+[2026-12-07 16:44:24,130] INFO [werkzeug] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:8080
+ * Running on http://178.128.210.194:8080
+[2026-12-07 16:44:24,130] INFO [werkzeug] [33mPress CTRL+C to quit[0m
