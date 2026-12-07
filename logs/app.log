@@ -53,3 +53,18 @@
 [2026-12-07 15:33:00,773] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 15:33:00] "GET /candidates/72/edit HTTP/1.1" 200 -
 [2026-12-07 15:33:01,052] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 15:33:01] "GET /api/notifications HTTP/1.1" 200 -
 [2026-12-07 15:35:07,820] INFO [werkzeug] 192.168.200.7 - - [07/Dec/2026 15:35:07] "[31m[1mPOST /api/candidates/add HTTP/1.1[0m" 409 -
+[2026-12-07 15:59:03,709] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-07 15:59:03,710] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-07 15:59:03,710] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-07 15:59:03,710] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-07 15:59:03,711] INFO [apscheduler.scheduler] Scheduler started
+[2026-12-07 15:59:03,711] INFO [app.interview_reminders] Interview Reminder Scheduler started.
+[2026-12-07 15:59:03,711] INFO [app.interview_reminders] Daily reminder: 09:00 AM Asia/Yangon
+[2026-12-07 15:59:03,711] INFO [app.interview_reminders] Overdue reminder: 09:00 AM Asia/Yangon
+[2026-12-07 15:59:03,724] INFO [werkzeug] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:8080
+ * Running on http://192.168.200.71:8080
+[2026-12-07 15:59:03,725] INFO [werkzeug] [33mPress CTRL+C to quit[0m
+[2026-12-07 15:59:32,250] INFO [app] API candidate created: id=78 dept=None branch=None pos=None channel=Candidate Survey cv_mode=False extraction=False ip=192.168.200.7
+[2026-12-07 15:59:32,250] INFO [werkzeug] 192.168.200.7 - - [07/Dec/2026 15:59:32] "[35m[1mPOST /api/candidates/add HTTP/1.1[0m" 201 -

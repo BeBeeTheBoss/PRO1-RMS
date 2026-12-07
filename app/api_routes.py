@@ -40,16 +40,27 @@ import pymupdf
 
 from pdf2image import convert_from_bytes
 from docx import Document
-# --------------------------------------------------
-# TESSERACT OCR CONFIGURATION
-# --------------------------------------------------
 
-pytesseract.pytesseract.tesseract_cmd = (
-    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-)
-os.environ["TESSDATA_PREFIX"] = (
-    r"C:\Program Files\Tesseract-OCR\tessdata"
-)
+import shutil
+
+# Tesseract OCR executable path
+if os.name == "nt":
+    # Windows Local Development
+    pytesseract.pytesseract.tesseract_cmd = (
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    )
+else:
+    # Linux Production Server
+    pytesseract.pytesseract.tesseract_cmd = (
+        shutil.which("tesseract") or "/usr/bin/tesseract"
+    )
+
+# Tesseract language data directory
+if os.name != "nt":
+    os.environ["TESSDATA_PREFIX"] = (
+        "/usr/share/tesseract-ocr/5/tessdata"
+    )
+
 MAX_API_CV_SIZE = 10 * 1024 * 1024
 
 
