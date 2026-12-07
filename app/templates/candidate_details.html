@@ -956,7 +956,55 @@ endblock %} {% block extra_css %}
     }
   }
 </style>
+<style>
+    #decisionLoadingOverlay {
+        position: fixed;
+        inset: 0;
+        z-index: 999999;
+        background: rgba(15, 23, 42, 0.55);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(3px);
+    }
 
+    .decision-loading-content {
+        background: #ffffff;
+        padding: 30px 40px;
+        border-radius: 16px;
+        text-align: center;
+        min-width: 260px;
+        box-shadow: 0 15px 45px rgba(0,0,0,0.18);
+    }
+
+    .decision-loading-spinner {
+        width: 48px;
+        height: 48px;
+        border: 5px solid #e5e7eb;
+        border-top-color: #5267e8;
+        border-radius: 50%;
+        animation: pageDecisionSpin 0.8s linear infinite;
+        margin: 0 auto 18px;
+    }
+
+    .decision-loading-title {
+        font-size: 17px;
+        font-weight: 700;
+        color: #172033;
+        margin-bottom: 7px;
+    }
+
+    .decision-loading-message {
+        font-size: 13px;
+        color: #64748b;
+    }
+
+    @keyframes pageDecisionSpin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+</style>
 {% endblock %} {% block content %}
 {% if permission_denied %}
 <div class="permission-modal" id="permissionModal" onclick="closePermissionModal(event)">
@@ -975,6 +1023,17 @@ endblock %} {% block extra_css %}
     </div>
 </div>
 {% else %}
+<!-- FULL PAGE LOADING OVERLAY -->
+<div id="decisionLoadingOverlay" style="display:none;">
+    <div class="decision-loading-content">
+        <div class="decision-loading-spinner"></div>
+        <div class="decision-loading-title">Processing...</div>
+        <div class="decision-loading-message">
+            Please wait while we process your request.
+        </div>
+    </div>
+</div>
+
 <div class="profile-page">
   <main>
 
@@ -2105,7 +2164,27 @@ endblock %} {% block extra_css %}
                                    style="width:100%;height:38px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
                         </div>
                     </div>
+                    <!-- EMPLOYEE CODE: REQUIRED WHEN TARGET STATUS IS JOINED -->
+                    <div class="email-field"
+                        id="employeeCodeField"
+                        style="display:none;margin-bottom:12px;padding:14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;">
 
+                        <label for="employeeCodeInput"
+                              style="display:block;margin-bottom:7px;font-size:13px;font-weight:700;color:#166534;">
+                            Employee Code <span style="color:#dc2626;">*</span>
+                        </label>
+
+                        <input type="text"
+                              id="employeeCodeInput"
+                              maxlength="50"
+                              autocomplete="off"
+                              placeholder="Enter Employee Code"
+                              style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+
+                        <p style="margin:7px 0 0;font-size:11px;color:#64748b;">
+                            Employee Code is required when moving this candidate to Joined.
+                        </p>
+                    </div>
                     <!-- EMAIL FIELDS: HIDE ONLY THESE WHEN EMAIL IS MISSING -->
                     <div id="emailFields">
                         <!-- EMAIL RECIPIENT -->
@@ -2462,6 +2541,22 @@ endblock %} {% block extra_css %}
     const resignAttachment =
         document.getElementById("resignAttachment");
 
+    const employeeCodeField =
+        document.getElementById("employeeCodeField");
+
+    const employeeCodeInput =
+        document.getElementById("employeeCodeInput");
+    
+    const decisionLoadingOverlay =
+        document.getElementById("decisionLoadingOverlay");
+
+    // Clear validation error when user types
+    if (employeeCodeInput) {
+        employeeCodeInput.addEventListener("input", function () {
+            employeeCodeInput.setCustomValidity("");
+        });
+    }
+
     let pendingDecisionForm = null;
 
     function getInterviewStage(tab) {
@@ -2582,6 +2677,27 @@ endblock %} {% block extra_css %}
             const nextStatus = this.dataset.nextStatus
                 ? titleCase(this.dataset.nextStatus)
                 : "Next Stage";
+
+            const targetStatus = (
+                this.dataset.nextStatus || ""
+            ).trim().toLowerCase();
+
+            const requiresEmployeeCode =
+                ["accept", "skip"].includes(decision) &&
+                targetStatus === "joined";
+
+            // Show Employee Code only when moving to Joined
+            if (employeeCodeField) {
+                employeeCodeField.style.display =
+                    requiresEmployeeCode ? "block" : "none";
+            }
+
+            // Reset Employee Code input every time modal opens
+            if (employeeCodeInput) {
+                employeeCodeInput.value = "";
+                employeeCodeInput.required = requiresEmployeeCode;
+                employeeCodeInput.setCustomValidity("");
+            }
 
             const activeTabField = this.querySelector('input[name="tab"]');
             const activeTab = activeTabField ? activeTabField.value : "";
@@ -2937,6 +3053,62 @@ endblock %} {% block extra_css %}
 
                 field.value = value;
             }
+            
+            // ==========================================
+            // EMPLOYEE CODE VALIDATION FOR JOINED
+            // ==========================================
+            const targetStatus = (
+                originalForm.dataset.nextStatus || ""
+            ).trim().toLowerCase();
+
+            const requiresEmployeeCode =
+                ["accept", "skip"].includes(decision) &&
+                targetStatus === "joined";
+
+            if (requiresEmployeeCode) {
+
+                const employeeCode = (
+                    employeeCodeInput?.value || ""
+                ).trim();
+
+                if (!employeeCode) {
+                    employeeCodeInput.setCustomValidity(
+                        "Please enter Employee Code."
+                    );
+
+                    employeeCodeInput.reportValidity();
+                    employeeCodeInput.focus();
+
+                    return;
+                }
+
+                if (employeeCode.length > 50) {
+                    employeeCodeInput.setCustomValidity(
+                        "Employee Code cannot exceed 50 characters."
+                    );
+
+                    employeeCodeInput.reportValidity();
+                    employeeCodeInput.focus();
+
+                    return;
+                }
+
+                employeeCodeInput.setCustomValidity("");
+
+                // Send Employee Code to backend/database
+                setHiddenField("employee_code", employeeCode);
+
+            } else {
+
+                // Remove old Employee Code if any
+                const oldEmployeeCode = originalForm.querySelector(
+                    'input[type="hidden"][name="employee_code"]'
+                );
+
+                if (oldEmployeeCode) {
+                    oldEmployeeCode.remove();
+                }
+            }
 
             if (requiresSchedule) {
 
@@ -3138,10 +3310,21 @@ endblock %} {% block extra_css %}
                 setHiddenField("remarks", reason);
             }
 
-            confirmDecision.disabled = true;
-            confirmDecision.textContent = "Processing...";
+            // ==========================================
+            // SHOW FULL PAGE LOADING
+            // ==========================================
 
+            // Prevent multiple submissions
+            confirmDecision.disabled = true;
+            cancelDecision.disabled = true;
+
+            // Close decision modal
             decisionModal.style.display = "none";
+
+            // Show full page loading overlay
+            decisionLoadingOverlay.style.display = "flex";
+
+            // Clear pending form reference
             pendingDecisionForm = null;
 
             if (

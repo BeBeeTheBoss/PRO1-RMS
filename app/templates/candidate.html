@@ -2092,7 +2092,26 @@ Manage applications and move candidates through each recruitment stage.
                 <input type="hidden" name="tab" value="{{ active_tab }}">
 
                 <div class="email-preview-fields" id="emailPreviewFields">
+                    <!-- EMPLOYEE CODE: REQUIRED ONLY WHEN MOVING TO JOINED -->
+                    <div class="email-field" id="employeeCodeField" style="display:none;">
 
+                        <label for="employeeCodeInput">
+                            Employee Code <span class="required">*</span>
+                        </label>
+
+                        <input
+                            type="text"
+                            id="employeeCodeInput"
+                            maxlength="50"
+                            autocomplete="off"
+                            placeholder="Enter Employee Code"
+                        >
+
+                        <p class="small-note">
+                            Employee Code is required when moving this candidate to Joined.
+                        </p>
+
+                    </div>
                     <div class="email-fields-only" id="emailFields">
                         <div class="email-field">
                             <label for="previewEmailTo">To (Recipient Email)<span class="required">*</span></label>
@@ -2573,6 +2592,11 @@ Manage applications and move candidates through each recruitment stage.
     const decisionReason =
         document.getElementById('decisionReason');
 
+    const employeeCodeField =
+        document.getElementById('employeeCodeField');
+
+    const employeeCodeInput =
+        document.getElementById('employeeCodeInput');
 
     // ==================================================
     // RESET REASON
@@ -2975,6 +2999,26 @@ Manage applications and move candidates through each recruitment stage.
             const nextStatus = titleCase(
                 this.dataset.nextStatus || 'next stage'
             );
+
+            // ==================================================
+            // EMPLOYEE CODE VISIBILITY
+            // ==================================================
+
+            const isJoinedTarget =
+                (this.dataset.nextStatus || '')
+                    .trim()
+                    .toLowerCase() === 'joined';
+
+            if (employeeCodeField) {
+                employeeCodeField.style.display =
+                    isJoinedTarget ? 'block' : 'none';
+            }
+
+            if (employeeCodeInput) {
+                employeeCodeInput.value = '';
+                employeeCodeInput.required = isJoinedTarget;
+                employeeCodeInput.setCustomValidity('');
+            }
 
             const stageName = titleCase(currentStage);
 
@@ -3514,7 +3558,71 @@ Manage applications and move candidates through each recruitment stage.
                 'resign'
             ].includes(decision);
 
+            // ==================================================
+            // VALIDATE EMPLOYEE CODE FOR JOINED
+            // ==================================================
 
+            const targetStatus = (
+                originalForm.dataset.nextStatus || ''
+            ).trim().toLowerCase();
+
+            const requiresEmployeeCode =
+                ['accept', 'skip'].includes(decision) &&
+                targetStatus === 'joined';
+
+            if (requiresEmployeeCode) {
+
+                const employeeCode = (
+                    employeeCodeInput?.value || ''
+                ).trim();
+
+                if (!employeeCode) {
+
+                    employeeCodeInput.setCustomValidity(
+                        'Please enter Employee Code.'
+                    );
+
+                    employeeCodeInput.reportValidity();
+                    employeeCodeInput.focus();
+
+                    return;
+                }
+
+                if (employeeCode.length > 50) {
+
+                    employeeCodeInput.setCustomValidity(
+                        'Employee Code cannot exceed 50 characters.'
+                    );
+
+                    employeeCodeInput.reportValidity();
+                    employeeCodeInput.focus();
+
+                    return;
+                }
+
+                employeeCodeInput.setCustomValidity('');
+
+                setHiddenField(
+                    'employee_code',
+                    employeeCode
+                );
+
+            } else {
+
+                // Remove stale Employee Code from non-Joined actions.
+                const staleEmployeeCode = originalForm.querySelector(
+                    'input[type="hidden"][name="employee_code"]'
+                );
+
+                if (staleEmployeeCode) {
+                    staleEmployeeCode.remove();
+                }
+            }
+            if (employeeCodeInput) {
+                employeeCodeInput.addEventListener('input', function () {
+                    employeeCodeInput.setCustomValidity('');
+                });
+            }
             // ==================================================
             // HELPER: CREATE OR UPDATE HIDDEN FIELDS
             // ==================================================
