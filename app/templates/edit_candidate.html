@@ -587,7 +587,11 @@
                     <div class="ec-field">
                         <label for="marital_status">အိမ်ထောင်ရှိ/မရှိ</label>
 
-                        <select id="marital_status" name="marital_status">
+                        <select
+                            id="marital_status"
+                            name="marital_status"
+                            data-original-value="{{ candidate.marital_status or '' }}"
+                        >
                             <option value="">Select</option>
                             <option value="ရှိ" {% if candidate.marital_status == 'ရှိ' %}selected{% endif %}>ရှိ</option>
                             <option value="မရှိ" {% if candidate.marital_status == 'မရှိ' %}selected{% endif %}>မရှိ</option>
@@ -597,7 +601,11 @@
                     <div class="ec-field">
                         <label for="religion">ကိုးကွယ်သည့်ဘာသာ</label>
 
-                        <select id="religion" name="religion">
+                        <select
+                            id="religion"
+                            name="religion"
+                            data-original-value="{{ candidate.religion or '' }}"
+                        >
                             <option value="">Select</option>
                             <option value="ဗုဒ္ဓဘာသာ" {% if candidate.religion == 'ဗုဒ္ဓဘာသာ' %}selected{% endif %}>ဗုဒ္ဓဘာသာ</option>
                             <option value="ခရစ်ယာန်" {% if candidate.religion == 'ခရစ်ယာန်' %}selected{% endif %}>ခရစ်ယာန်</option>
@@ -1139,7 +1147,40 @@ function returnToPreviousPage() {
 }
 
 </script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
 
+    function setOriginalSelectValue(selectId) {
+        const select = document.getElementById(selectId);
+
+        if (!select) return;
+
+        const originalValue = select.dataset.originalValue;
+
+        if (!originalValue) return;
+
+        const exists = Array.from(select.options).some(
+            option => option.value === originalValue
+        );
+
+        if (!exists) {
+            const option = document.createElement("option");
+
+            option.value = originalValue;
+            option.textContent = originalValue;
+            option.selected = true;
+
+            select.add(option);
+        } else {
+            select.value = originalValue;
+        }
+    }
+
+    setOriginalSelectValue("marital_status");
+    setOriginalSelectValue("religion");
+
+});
+</script>
 {% endif %}
 
 {% endblock %}
