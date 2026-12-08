@@ -2158,8 +2158,9 @@ Quickly view and retrieve candidate information whenever needed.
             <table class="records-table" id="recordsTable">
                 <thead>
                     <tr>
-                        <th class="col-id">ID</th>
-                        <th>Candidate</th>
+                        <th class="col-id">Candidate ID</th>
+                        <th>Employee Code</th>
+                        <th>Name</th>
                         <th>Contact Information</th>
                         <th>Branch</th>
                         <th>Department</th>
@@ -2197,7 +2198,11 @@ Quickly view and retrieve candidate information whenever needed.
                         data-department="{{ candidate.department_name or 'N/A' }}"
                         data-status="{{ candidate.status or '' }}" data-stages='{{ timeline_stages|tojson }}'>
                         <td class="candidate-id">{{ candidate.id }}</td>
-
+                        <td>
+                            <span class="department-name">
+                                {{ candidate.employee_code or '—' }}
+                            </span>
+                        </td>
                         <td>
                             <div class="candidate-cell">
                                 <div class="candidate-avatar">{{ (candidate.name or '?')[:1]|upper }}</div>
@@ -2312,7 +2317,7 @@ Quickly view and retrieve candidate information whenever needed.
 
                     {% else %}
                     <tr>
-                        <td colspan="8">
+                        <td colspan="9">
                             <div class="empty-state">
                                 <div class="empty-icon">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"

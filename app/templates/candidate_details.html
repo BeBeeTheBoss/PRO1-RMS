@@ -2767,7 +2767,7 @@ endblock %} {% block extra_css %}
 
                 decisionModalIcon.textContent = "✉";
                 decisionModalEyebrow.textContent = "ACCEPT CANDIDATE";
-                decisionModalTitle.textContent = "Review acceptance email";
+                decisionModalTitle.textContent = "Review Acceptance Email - " + nextStatus;
 
                 decisionModalDescription.textContent = email.trim()
                     ? "Review and edit the email before moving " + name + " to " + nextStatus + "."
@@ -2818,7 +2818,7 @@ endblock %} {% block extra_css %}
 
                 decisionModalIcon.textContent = "⏭";
                 decisionModalEyebrow.textContent = "SKIP STAGE";
-                decisionModalTitle.textContent = "Review skip email";
+                decisionModalTitle.textContent = "Review Skip Email - " + nextStatus;
 
                 decisionModalDescription.textContent = email.trim()
                     ? "Review the email and provide a reason for skipping this stage."
@@ -2875,7 +2875,7 @@ endblock %} {% block extra_css %}
 
                 decisionModalIcon.textContent = "✉";
                 decisionModalEyebrow.textContent = "REJECT CANDIDATE";
-                decisionModalTitle.textContent = "Review rejection email";
+                decisionModalTitle.textContent = "Review Rejection Email - " + stageName;
 
                 decisionModalDescription.textContent = email.trim()
                     ? "Review the rejection email and provide a reason before confirming."

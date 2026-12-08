@@ -8504,6 +8504,7 @@ def records():
     conn = None
 
     valid_statuses = [
+        "draft",
         "applied",
         "interview_requested",
         "candidate_reject",
@@ -8937,6 +8938,7 @@ def records():
         candidates_sql = """
             SELECT
                 c.id,
+                c.employee_code,
                 c.name,
                 c.phone,
                 c.email,

@@ -1682,6 +1682,12 @@ Manage applications and move candidates through each recruitment stage.
                             <i class="fa-solid fa-magnifying-glass"></i>
                             Search
                         </button>
+
+                        <a href="{{ url_for('candidate.candidates', tab=active_tab, status=selected_status or None) }}"
+                            class="btn btn-secondary">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            Reset
+                        </a>
                     </div>
                 </form>
             </div>
@@ -3112,8 +3118,8 @@ Manage applications and move candidates through each recruitment stage.
                 decisionModalIcon.textContent = hasCandidateEmail ? '✉' : '🔔';
                 decisionModalEyebrow.textContent = 'ACCEPT CANDIDATE';
                 decisionModalTitle.textContent = hasCandidateEmail
-                    ? 'Review acceptance email'
-                    : 'Confirm candidate acceptance';
+                    ? 'Review Acceptance Email - ' + nextStatus
+                    : 'Confirm Candidate Acceptance - ' + nextStatus;
                 decisionModalDescription.textContent = hasCandidateEmail
                     ? 'Review and edit the email before moving ' + candidateName + ' to ' + nextStatus + '.'
                     : candidateName + ' has no email address. Confirm the status update and notify the candidate manually.';
@@ -3174,8 +3180,8 @@ Manage applications and move candidates through each recruitment stage.
                 decisionModalEyebrow.textContent = 'SKIP STAGE';
 
                 decisionModalTitle.textContent = hasCandidateEmail
-                    ? 'Review skip email'
-                    : 'Confirm stage skip';
+                    ? 'Review Skip Email - ' + nextStatus
+                    : 'Confirm Stage Skip - ' + nextStatus;
 
                 decisionModalDescription.textContent = hasCandidateEmail
                     ? 'Review the email explaining the skipped stage and the stage the candidate will proceed to.'
@@ -3255,8 +3261,8 @@ Manage applications and move candidates through each recruitment stage.
                 decisionModalIcon.textContent = hasCandidateEmail ? '✉' : '🔔';
                 decisionModalEyebrow.textContent = 'REJECT CANDIDATE';
                 decisionModalTitle.textContent = hasCandidateEmail
-                    ? 'Review rejection email'
-                    : 'Confirm candidate rejection';
+                    ? 'Review Rejection Email - ' + stageName
+                    : 'Confirm Candidate Rejection - ' + stageName;
                 decisionModalDescription.textContent = hasCandidateEmail
                     ? 'Review the rejection email before confirming this decision.'
                     : candidateName + ' has no email address. No email will be sent; notify the candidate manually after confirming.';
