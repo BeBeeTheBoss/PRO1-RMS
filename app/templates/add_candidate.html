@@ -1432,10 +1432,15 @@
                                         </div>
 
                                         <div class="field full" data-field="nrc">
-                                            <label for="auto_nrc">NRC number</label>
-                                            <input id="auto_nrc" name="nrc" type="text" maxlength="50"
+                                            <label for="auto_nrc">NRC Number</label>
+                                            <input
+                                                id="auto_nrc"
+                                                name="nrc"
+                                                type="text"
+                                                maxlength="50"
                                                 placeholder="Enter NRC number"
-                                                value="{{ auto_form_data.get('nrc', '') if auto_form_data else '' }}">
+                                                value="{{ auto_form_data.get('nrc', '') if auto_form_data else '' }}" required
+                                            >
                                         </div>
                                     </div>
                                 </div>
@@ -4148,6 +4153,56 @@
         setMode(submittedMode);
 
     })();
+    document.addEventListener("DOMContentLoaded", function () {
+    const nrcInput = document.getElementById("auto_nrc");
+    const nrcError = document.getElementById("nrc_error");
+
+    if (!nrcInput) return;
+
+    function validateNRC() {
+        const value = nrcInput.value.trim();
+
+        const pattern = /^.+\((?:N|နိုင်)\)[0-9]{6}$/i;
+
+        const isValid = pattern.test(value);
+
+        nrcInput.setCustomValidity(
+            isValid ? "" : "NRC ရဲ့ (N) သို့မဟုတ် (နိုင်) နောက်မှာ ဂဏန်း ၆ လုံးတိတိ ထည့်ပါ။"
+        );
+
+        if (nrcError) {
+            nrcError.style.display = isValid ? "none" : "block";
+        }
+
+        return isValid;
+    }
+
+    nrcInput.addEventListener("input", function () {
+        const match = this.value.match(/^(.*?\((?:N|နိုင်)\))(.*)$/i);
+
+        if (match) {
+            const prefix = match[1];
+            const numbers = match[2].replace(/[^0-9]/g, "").slice(0, 6);
+            this.value = prefix + numbers;
+        }
+
+        validateNRC();
+    });
+
+    nrcInput.addEventListener("blur", validateNRC);
+
+    const form = nrcInput.closest("form");
+
+    if (form) {
+        form.addEventListener("submit", function (e) {
+            if (!validateNRC()) {
+                e.preventDefault();
+                nrcInput.reportValidity();
+                nrcInput.focus();
+            }
+        });
+    }
+});
 </script>
 
 {% endblock %}

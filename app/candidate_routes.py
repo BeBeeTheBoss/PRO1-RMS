@@ -6890,6 +6890,29 @@ def edit_candidate(candidate_id):
                 old_additional_data,
             ) = old_values
 
+            # ============================================================
+            # PRESERVE EXISTING MARITAL STATUS & RELIGION
+            # ============================================================
+
+            submitted_marital_status = (
+                request.form.get("marital_status") or ""
+            ).strip()
+
+            submitted_religion = (
+                request.form.get("religion") or ""
+            ).strip()
+
+            marital_status = (
+                submitted_marital_status
+                if submitted_marital_status
+                else old_marital_status
+            )
+
+            religion = (
+                submitted_religion
+                if submitted_religion
+                else old_religion
+            )
             # ------------------------------------------
             # Update candidate
             # ------------------------------------------

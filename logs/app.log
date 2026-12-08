@@ -208,3 +208,92 @@ pytesseract.pytesseract.TesseractNotFoundError: C:\Program Files\Tesseract-OCR\t
 [2026-12-07 16:08:52,705] INFO [werkzeug] 127.0.0.1 - - [07/Dec/2026 16:08:52] "[35m[1mPOST /api/candidates/add HTTP/1.0[0m" 201 -
 [2026-12-07 16:21:49,350] INFO [werkzeug] 127.0.0.1 - - [07/Dec/2026 16:21:49] "[31m[1mGET /api/candidates/add HTTP/1.0[0m" 405 -
 >>>>>>> f0c2eab5d8f14d017196b52a82cee525d4ba5e88
+[2026-12-07 16:43:59,455] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-07 16:43:59,456] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-07 16:43:59,456] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-07 16:43:59,457] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-07 16:43:59,457] INFO [apscheduler.scheduler] Scheduler started
+[2026-12-07 16:43:59,457] INFO [app.interview_reminders] Interview Reminder Scheduler started.
+[2026-12-07 16:43:59,457] INFO [app.interview_reminders] Daily reminder: 09:00 AM Asia/Yangon
+[2026-12-07 16:43:59,458] INFO [app.interview_reminders] Overdue reminder: 09:00 AM Asia/Yangon
+[2026-12-07 16:43:59,546] INFO [werkzeug] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:8080
+ * Running on http://192.168.200.71:8080
+[2026-12-07 16:43:59,547] INFO [werkzeug] [33mPress CTRL+C to quit[0m
+[2026-12-07 16:47:00,660] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:47:00] "GET /candidates/view HTTP/1.1" 200 -
+[2026-12-07 16:47:00,934] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:47:00] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-07 16:52:22,182] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:52:22] "GET /candidates HTTP/1.1" 200 -
+[2026-12-07 16:52:22,458] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:52:22] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-07 16:52:25,020] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:52:25] "GET /candidates?tab=second_interview HTTP/1.1" 200 -
+[2026-12-07 16:52:25,239] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:52:25] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-07 16:52:28,168] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:52:28] "GET /candidates?tab=offer HTTP/1.1" 200 -
+[2026-12-07 16:52:28,391] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:52:28] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-07 16:52:37,957] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:52:37] "GET /candidates/50?return_to=workflow&tab=offer&global_search=&stage_search=&status= HTTP/1.1" 200 -
+[2026-12-07 16:52:38,218] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:52:38] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-07 16:52:38,904] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:52:38] "GET /candidates/50/files/cv HTTP/1.1" 200 -
+[2026-12-07 16:53:11,620] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:53:11] "GET /candidates/view HTTP/1.1" 200 -
+[2026-12-07 16:53:11,893] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:53:11] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-07 16:53:20,483] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:53:20] "GET /candidates/78?return_to=view_candidates HTTP/1.1" 200 -
+[2026-12-07 16:53:20,718] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:53:20] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-07 16:53:20,753] INFO [werkzeug] 192.168.200.71 - - [07/Dec/2026 16:53:20] "[32mGET /candidates/78/files/profile_image HTTP/1.1[0m" 302 -
+[2026-12-08 08:43:41,611] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-08 08:43:41,612] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-08 08:43:41,613] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-08 08:43:41,613] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-08 08:43:41,613] INFO [apscheduler.scheduler] Scheduler started
+[2026-12-08 08:43:41,614] INFO [app.interview_reminders] Interview Reminder Scheduler started.
+[2026-12-08 08:43:41,614] INFO [app.interview_reminders] Daily reminder: 09:00 AM Asia/Yangon
+[2026-12-08 08:43:41,614] INFO [app.interview_reminders] Overdue reminder: 09:00 AM Asia/Yangon
+[2026-12-08 08:43:41,653] INFO [werkzeug] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:8080
+ * Running on http://192.168.200.43:8080
+[2026-12-08 08:43:41,653] INFO [werkzeug] [33mPress CTRL+C to quit[0m
+[2026-12-08 08:44:00,735] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:44:00] "[32mGET / HTTP/1.1[0m" 302 -
+[2026-12-08 08:44:00,839] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:44:00] "GET /login HTTP/1.1" 200 -
+[2026-12-08 08:44:02,322] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:44:02] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+[2026-12-08 08:44:09,710] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:44:09] "[32mPOST /login HTTP/1.1[0m" 302 -
+[2026-12-08 08:44:10,188] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:44:10] "GET /dashboard HTTP/1.1" 200 -
+[2026-12-08 08:44:11,107] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:44:11] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-08 08:44:28,353] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:44:28] "GET /candidates/add HTTP/1.1" 200 -
+[2026-12-08 08:44:28,743] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:44:28] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-08 08:52:16,920] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-08 08:52:16,921] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-08 08:52:16,922] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-08 08:52:16,922] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-08 08:52:16,922] INFO [apscheduler.scheduler] Scheduler started
+[2026-12-08 08:52:16,923] INFO [app.interview_reminders] Interview Reminder Scheduler started.
+[2026-12-08 08:52:16,923] INFO [app.interview_reminders] Daily reminder: 09:00 AM Asia/Yangon
+[2026-12-08 08:52:16,923] INFO [app.interview_reminders] Overdue reminder: 09:00 AM Asia/Yangon
+[2026-12-08 08:52:16,956] INFO [werkzeug] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:8080
+ * Running on http://192.168.200.43:8080
+[2026-12-08 08:52:16,957] INFO [werkzeug] [33mPress CTRL+C to quit[0m
+[2026-12-08 08:52:27,031] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:52:27] "GET /candidates/add HTTP/1.1" 200 -
+[2026-12-08 08:52:27,291] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:52:27] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-08 08:56:19,874] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-08 08:56:19,874] INFO [apscheduler.scheduler] Adding job tentatively -- it will be properly scheduled when the scheduler starts
+[2026-12-08 08:56:19,875] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-08 08:56:19,876] INFO [apscheduler.scheduler] Added job "start_interview_scheduler.<locals>.<lambda>" to job store "default"
+[2026-12-08 08:56:19,876] INFO [apscheduler.scheduler] Scheduler started
+[2026-12-08 08:56:19,877] INFO [app.interview_reminders] Interview Reminder Scheduler started.
+[2026-12-08 08:56:19,877] INFO [app.interview_reminders] Daily reminder: 09:00 AM Asia/Yangon
+[2026-12-08 08:56:19,877] INFO [app.interview_reminders] Overdue reminder: 09:00 AM Asia/Yangon
+[2026-12-08 08:56:19,894] INFO [werkzeug] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:8080
+ * Running on http://192.168.200.43:8080
+[2026-12-08 08:56:19,894] INFO [werkzeug] [33mPress CTRL+C to quit[0m
+[2026-12-08 08:56:43,539] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:56:43] "GET /candidates/add HTTP/1.1" 200 -
+[2026-12-08 08:56:43,784] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:56:43] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-08 08:59:07,107] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:59:07] "GET /candidates/view HTTP/1.1" 200 -
+[2026-12-08 08:59:07,395] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:59:07] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-08 08:59:12,690] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:59:12] "GET /candidates/75/edit HTTP/1.1" 200 -
+[2026-12-08 08:59:13,050] INFO [werkzeug] 192.168.200.43 - - [08/Dec/2026 08:59:13] "GET /api/notifications HTTP/1.1" 200 -
+[2026-12-08 09:00:00,044] INFO [apscheduler.executors.default] Running job "start_interview_scheduler.<locals>.<lambda> (trigger: cron[hour='9', minute='0'], next run at: 2026-12-08 09:00:00 +0630)" (scheduled at 2026-12-08 09:00:00+06:30)
+[2026-12-08 09:00:00,046] INFO [apscheduler.executors.default] Running job "start_interview_scheduler.<locals>.<lambda> (trigger: cron[hour='9', minute='0'], next run at: 2026-12-08 09:00:00 +0630)" (scheduled at 2026-12-08 09:00:00+06:30)
+[2026-12-08 09:00:00,294] INFO [app.interview_reminders] No interviews scheduled today: 2026-12-08
+[2026-12-08 09:00:00,296] INFO [apscheduler.executors.default] Job "start_interview_scheduler.<locals>.<lambda> (trigger: cron[hour='9', minute='0'], next run at: 2026-12-09 09:00:00 +0630)" executed successfully
+[2026-12-08 09:00:00,306] INFO [apscheduler.executors.default] Job "start_interview_scheduler.<locals>.<lambda> (trigger: cron[hour='9', minute='0'], next run at: 2026-12-09 09:00:00 +0630)" executed successfully
