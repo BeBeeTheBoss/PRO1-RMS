@@ -651,9 +651,9 @@ def exam_create():
                         )
 
                         # -------------------------------------------------
-                        # 9. DUPLICATE QUESTION BANK VALIDATION
-                        # Department + Sub Department ID must be unique.
-                        # Exam Title is NOT considered.
+                        # 9. DUPLICATE EXAM TITLE VALIDATION
+                        # Only Exam Title must be unique.
+                        # Department and Sub Department are ignored.
                         # -------------------------------------------------
 
                         cur.execute("""
@@ -661,22 +661,18 @@ def exam_create():
                                 SELECT 1
                                 FROM exam_sets es
                                 WHERE es.deleted_at IS NULL
-                                  AND es.department_id = %s
-                                  AND es.sub_department_id = %s
+                                AND LOWER(TRIM(es.exam_title))
+                                    = LOWER(TRIM(%s))
                             ) AS already_exists
-                        """, (
-                            department["id"],
-                            sub_department_id
-                        ))
+                        """, (title,))
 
                         duplicate = cur.fetchone()
 
                         if duplicate and duplicate["already_exists"]:
 
                             flash(
-                                f'Question Bank already exists for '
-                                f'Department "{department["name"]}" '
-                                f'and Sub Department "{sub_department_name}".',
+                                f'Exam Title "{title}" already exists. '
+                                f'Please use another title.',
                                 "error"
                             )
 
@@ -839,6 +835,114 @@ def exam_create():
     finally:
         conn.close()
 
+@exam_bp.route("/exams/title-suggestions", methods=["GET"])
+@super_admin_required
+def exam_title_suggestions():
+
+    denied = _require_exam_role()
+    if denied:
+        return denied
+
+    conn = _db()
+
+    try:
+        cur = _dict_cursor(conn)
+
+        search = (
+            request.args.get("q") or ""
+        ).strip()
+
+        if len(search) < 2:
+            return jsonify({
+                "ok": True,
+                "results": [],
+                "duplicate": False
+            })
+
+        cur.execute("""
+            SELECT
+                es.id,
+                es.exam_title,
+                d.name AS department_name,
+                es.sub_department,
+                CASE
+                    WHEN LOWER(TRIM(es.exam_title))
+                         = LOWER(TRIM(%s))
+                    THEN TRUE
+                    ELSE FALSE
+                END AS is_duplicate
+
+            FROM exam_sets es
+
+            LEFT JOIN departments d
+                ON d.id = es.department_id
+
+            WHERE es.deleted_at IS NULL
+              AND es.exam_title ILIKE %s
+
+            ORDER BY
+                CASE
+                    WHEN LOWER(TRIM(es.exam_title))
+                         = LOWER(TRIM(%s))
+                    THEN 0
+                    WHEN LOWER(TRIM(es.exam_title))
+                         LIKE LOWER(TRIM(%s)) || '%%'
+                    THEN 1
+                    ELSE 2
+                END,
+                es.exam_title
+
+            LIMIT 8
+        """, (
+            search,
+            f"%{search}%",
+            search,
+            search
+        ))
+
+        rows = cur.fetchall()
+
+        results = []
+
+        duplicate = False
+
+        for row in rows:
+
+            is_duplicate = bool(
+                row["is_duplicate"]
+            )
+
+            if is_duplicate:
+                duplicate = True
+
+            results.append({
+                "id": row["id"],
+                "exam_title": row["exam_title"],
+                "department": row["department_name"] or "",
+                "sub_department": row["sub_department"] or "",
+                "is_duplicate": is_duplicate
+            })
+
+        return jsonify({
+            "ok": True,
+            "duplicate": duplicate,
+            "results": results
+        })
+
+    except Exception:
+
+        current_app.logger.exception(
+            "Exam title suggestion failed"
+        )
+
+        return jsonify({
+            "ok": False,
+            "results": [],
+            "duplicate": False
+        }), 500
+
+    finally:
+        conn.close()
 
 @exam_bp.route("/exams/<int:exam_set_id>/edit", methods=["GET", "POST"])
 @super_admin_required

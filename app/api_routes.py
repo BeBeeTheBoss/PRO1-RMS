@@ -1996,7 +1996,7 @@ def api_resign_candidate():
                     'resign',
                     'resign',
                     NULL,
-                    'API Client',
+                    'Agilis HR',
                     'api',
                     %s
                 )

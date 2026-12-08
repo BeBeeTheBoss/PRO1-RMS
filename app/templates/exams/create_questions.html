@@ -557,6 +557,77 @@
     .question-head { align-items: flex-start; }
     .btn-danger { padding: 7px 9px; }
 }
+/* ==================================================
+   EXAM TITLE SUGGESTIONS
+================================================== */
+
+.exam-title-field {
+    position: relative;
+}
+
+.exam-suggestions {
+    display: none;
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background: #fff;
+    border: 1px solid #e5e5ef;
+    border-radius: 12px;
+    box-shadow: 0 12px 30px rgba(34,39,75,.12);
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.exam-suggestion-item {
+    padding: 13px 15px;
+    border-bottom: 1px solid #f0f0f5;
+}
+
+.exam-suggestion-item:last-child {
+    border-bottom: none;
+}
+
+.exam-suggestion-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #30344b;
+    margin-bottom: 5px;
+}
+
+.exam-suggestion-meta {
+    font-size: 11px;
+    color: #858ba3;
+}
+
+.exam-suggestion-badge {
+    display: inline-block;
+    margin-top: 7px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: #fff0f0;
+    color: #d64e5e;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.exam-title-status {
+    display: none;
+    font-size: 11px;
+    margin-top: 7px;
+    line-height: 1.5;
+}
+
+.exam-title-status.error {
+    display: block;
+    color: #dc4d5e;
+}
+
+.exam-title-status.success {
+    display: block;
+    color: #159b75;
+}
 </style>
 {% endblock %}
 
@@ -628,14 +699,20 @@
 
                 </div>
 
-                <div class="field full">
+                <div class="field full exam-title-field">
                     <label>Exam Title <span>*</span></label>
+
                     <input
                         name="exam_title"
                         id="examTitle"
-                        maxlength="200"
+                        maxlength="150"
                         required
+                        autocomplete="off"
                         placeholder="Enter exam title">
+
+                    <div id="examTitleSuggestions" class="exam-suggestions"></div>
+
+                    <div id="examTitleStatus" class="exam-title-status"></div>
                 </div>
 
                 <div class="field full">
@@ -720,6 +797,216 @@ document.addEventListener('DOMContentLoaded', function () {
     const questionsContainer = document.getElementById('questionsContainer');
     const questionsJson = document.getElementById('questions_json');
     const saveButton = document.getElementById('saveQuestionBankBtn');
+
+    // ==================================================
+    // EXAM TITLE AUTO SUGGESTION & DUPLICATE CHECK
+    // ==================================================
+
+    const examTitleInput = document.getElementById('examTitle');
+
+    const examSuggestions = document.getElementById(
+        'examTitleSuggestions'
+    );
+
+    const examTitleStatus = document.getElementById(
+        'examTitleStatus'
+    );
+
+    let examSearchTimer = null;
+    let isDuplicateExamTitle = false;
+    let lastCheckedTitle = '';
+
+    const examTitleSearchUrl =
+        "{{ url_for('exam.exam_title_suggestions') }}";
+
+
+    function hideExamSuggestions() {
+
+        examSuggestions.style.display = 'none';
+        examSuggestions.innerHTML = '';
+    }
+
+
+    function showExamSuggestions(results) {
+
+        examSuggestions.innerHTML = '';
+
+        if (!results.length) {
+            hideExamSuggestions();
+            return;
+        }
+
+        results.forEach(item => {
+
+            const wrapper = document.createElement('div');
+
+            wrapper.className = 'exam-suggestion-item';
+
+            const title = document.createElement('div');
+
+            title.className = 'exam-suggestion-title';
+            title.textContent = item.exam_title;
+
+            const meta = document.createElement('div');
+
+            meta.className = 'exam-suggestion-meta';
+
+            meta.textContent =
+                `Department: ${item.department || '-'} | ` +
+                `Sub Department: ${item.sub_department || '-'}`;
+
+            wrapper.appendChild(title);
+            wrapper.appendChild(meta);
+
+            if (item.is_duplicate) {
+
+                const badge = document.createElement('span');
+
+                badge.className = 'exam-suggestion-badge';
+
+                badge.textContent = 'EXACT DUPLICATE';
+
+                wrapper.appendChild(badge);
+            }
+
+            examSuggestions.appendChild(wrapper);
+        });
+
+        examSuggestions.style.display = 'block';
+    }
+
+
+    async function checkExamTitle() {
+
+        const title = examTitleInput.value.trim();
+
+        isDuplicateExamTitle = false;
+        lastCheckedTitle = '';
+
+        examTitleStatus.className = 'exam-title-status';
+        examTitleStatus.textContent = '';
+
+        if (title.length < 2) {
+            hideExamSuggestions();
+            return;
+        }
+
+        try {
+
+            const response = await fetch(
+                `${examTitleSearchUrl}?q=${encodeURIComponent(title)}`,
+                {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Unable to check exam title.');
+            }
+
+            const data = await response.json();
+
+            // Ignore outdated search results
+            if (examTitleInput.value.trim() !== title) {
+                return;
+            }
+
+            if (!data.ok) {
+                throw new Error('Exam title check failed.');
+            }
+
+            const results = data.results || [];
+
+            showExamSuggestions(results);
+
+            isDuplicateExamTitle = Boolean(data.duplicate);
+
+            lastCheckedTitle = title;
+
+            if (isDuplicateExamTitle) {
+
+                examTitleStatus.className =
+                    'exam-title-status error';
+
+                examTitleStatus.textContent =
+                    'This Exam Title already exists. Please use another title.';
+
+            } else {
+
+                examTitleStatus.className =
+                    'exam-title-status success';
+
+                examTitleStatus.textContent =
+                    'This Exam Title is available.';
+            }
+
+            saveDraft();
+
+        } catch (error) {
+
+            console.error('Exam title check error:', error);
+
+            isDuplicateExamTitle = false;
+            lastCheckedTitle = '';
+
+            hideExamSuggestions();
+
+            examTitleStatus.className =
+                'exam-title-status error';
+
+            examTitleStatus.textContent =
+                'Unable to verify Exam Title. Please try again.';
+        }
+    }
+
+
+    examTitleInput.addEventListener('input', function () {
+
+        clearTimeout(examSearchTimer);
+
+        isDuplicateExamTitle = false;
+        lastCheckedTitle = '';
+
+        examTitleStatus.className = 'exam-title-status';
+        examTitleStatus.textContent = '';
+
+        const title = this.value.trim();
+
+        if (title.length < 2) {
+            hideExamSuggestions();
+            return;
+        }
+
+        examSearchTimer = setTimeout(() => {
+
+            examSearchTimer = null;
+
+            checkExamTitle();
+
+        }, 350);
+    });
+
+
+    document.addEventListener('click', function (e) {
+
+        if (
+            !examSuggestions.contains(e.target) &&
+            e.target !== examTitleInput
+        ) {
+            hideExamSuggestions();
+        }
+    });
+
+
+    examTitleInput.addEventListener('focus', function () {
+
+        if (examSuggestions.children.length) {
+            examSuggestions.style.display = 'block';
+        }
+    });
 
     let questionCounter = 0;
     let isSubmitting = false;
@@ -1097,6 +1384,59 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        // ----------------------------------------------
+        // VALIDATE EXAM TITLE DUPLICATE
+        // ----------------------------------------------
+
+        const currentTitle = examTitleInput.value.trim();
+
+        if (!currentTitle) {
+            e.preventDefault();
+
+            alert('Please enter Exam Title.');
+
+            examTitleInput.focus();
+
+            return;
+        }
+
+        // If title has changed or search is still pending,
+        // verify it before allowing submission.
+        if (
+            lastCheckedTitle !== currentTitle ||
+            examSearchTimer !== null
+        ) {
+            e.preventDefault();
+
+            clearTimeout(examSearchTimer);
+
+            examSearchTimer = null;
+
+            checkExamTitle().then(() => {
+
+                if (!isDuplicateExamTitle && lastCheckedTitle === currentTitle) {
+                    form.requestSubmit();
+                } else if (isDuplicateExamTitle) {
+                    examTitleInput.focus();
+                }
+
+            });
+
+            return;
+        }
+
+        if (isDuplicateExamTitle) {
+
+            e.preventDefault();
+
+            alert(
+                'This Exam Title already exists. Please use another title.'
+            );
+
+            examTitleInput.focus();
+
+            return;
+        }
         // ----------------------------------------------
         // VALIDATE AT LEAST ONE QUESTION
         // ----------------------------------------------
