@@ -432,7 +432,12 @@
                 <strong>
                     {{ candidate.status|replace('_',' ')|title }}
                 </strong>.
-                Editing this form does not change the recruitment stage.
+                {% if candidate.status == 'draft' %}
+                    Saving this form successfully will move the candidate
+                    from Draft to Applied.
+                {% else %}
+                    Editing this form does not change the recruitment stage.
+                {% endif %}
             </div>
 
         </div>

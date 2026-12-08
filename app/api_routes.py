@@ -1037,7 +1037,7 @@ def api_add_candidate():
     elif not validate_phone(phone):
 
         errors.append(
-            "phone must contain 7-15 digits."
+            "phone must contain 7-11 digits."
         )
 
     if email and not validate_email(email):
@@ -1425,7 +1425,7 @@ def api_add_candidate():
 
                     %s, %s, %s,
 
-                    'applied', NULL, NULL
+                    'draft', NULL, NULL
                 )
 
                 RETURNING id
@@ -1491,7 +1491,7 @@ def api_add_candidate():
 
                     %s,
                     NULL,
-                    'applied',
+                    'draft',
 
                     'status_change',
                     NULL,
@@ -1639,7 +1639,7 @@ def api_add_candidate():
 
         "profile_image_path": profile_image_path,
 
-        "status": "applied"
+        "status": "draft"
     }
 
     # --------------------------------------------------

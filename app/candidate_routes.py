@@ -6851,7 +6851,8 @@ def edit_candidate(candidate_id):
                     other_trainings,
                     education,
                     channel,
-                    additional_data
+                    additional_data,
+                    status
                 FROM public.candidates
                 WHERE id = %s
                 """,
@@ -6888,6 +6889,7 @@ def edit_candidate(candidate_id):
                 old_education,
                 old_channel,
                 old_additional_data,
+                old_status
             ) = old_values
 
             # ------------------------------------------
@@ -6961,9 +6963,67 @@ def edit_candidate(candidate_id):
             )
 
             # ------------------------------------------
+            # Draft -> Applied after successful edit
+            # ------------------------------------------
+            if old_status == "draft":
+
+                cur.execute(
+                    """
+                    UPDATE public.candidates
+                    SET
+                        status = 'applied',
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = %s
+                      AND status = 'draft'
+                      AND deleted_at IS NULL
+                    """,
+                    (candidate_id,),
+                )
+
+                if cur.rowcount == 1:
+
+                    cur.execute(
+                        """
+                        INSERT INTO public.candidate_status_history (
+                            candidate_id,
+                            from_status,
+                            to_status,
+                            action,
+                            performed_by_user_id,
+                            performed_by_name,
+                            performed_role,
+                            remarks
+                        )
+                        VALUES (
+                            %s,
+                            'draft',
+                            'applied',
+                            'status_change',
+                            %s,
+                            %s,
+                            %s,
+                            %s
+                        )
+                        """,
+                        (
+                            candidate_id,
+                            user_id,
+                            session.get("user_name") or "System User",
+                            role,
+                            "Draft candidate completed through edit form."
+                        ),
+                    )
+
+            # ------------------------------------------
             # Build changed fields
             # ------------------------------------------
             changed_fields = {}
+            # Include Draft -> Applied in edit history
+            if old_status == "draft":
+                changed_fields["status"] = {
+                    "old": "draft",
+                    "new": "applied"
+                }
 
             def _cmp(key, old_val, new_val):
                 if (old_val or "") != (new_val or ""):

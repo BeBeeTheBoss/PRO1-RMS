@@ -964,7 +964,7 @@ endblock %} {% block content %}
       >
         <option value="">All statuses</option>
 
-        {% for status in [ 'applied', 'interview_requested', 'candidate_reject',
+        {% for status in ['draft', 'applied', 'interview_requested', 'candidate_reject',
         'first_interview', 'second_interview', 'interview_request_reject',
         'interview_request_cancel', 'first_interview_reject',
         'first_interview_cancel', 'second_interview_reject',
