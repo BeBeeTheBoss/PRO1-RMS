@@ -1691,3 +1691,408 @@ def api_add_candidate():
     }), 201
 
 
+def _verify_resign_api_key():
+    expected_key = os.getenv("RESIGN_API_KEY")
+
+    if not expected_key:
+        current_app.logger.error("RESIGN_API_KEY is not configured.")
+        return False, (
+            jsonify({
+                "success": False,
+                "message": "Resign API key is not configured."
+            }),
+            500
+        )
+
+    provided_key = request.headers.get("X-API-Key", "").strip()
+
+    if not provided_key or not hmac.compare_digest(
+        provided_key, expected_key
+    ):
+        return False, (
+            jsonify({
+                "success": False,
+                "message": "Invalid or missing Resign API key."
+            }),
+            401
+        )
+
+    return True, None
+
+
+@api_bp.route("/api/candidates/resign", methods=["POST"])
+def api_resign_candidate():
+    """
+    External API to mark a joined candidate as resigned.
+
+    Method: POST
+    Content-Type: multipart/form-data
+
+    Header:
+        X-API-Key: <key>
+
+    Required fields:
+        employee_code
+        reason
+
+    Optional file:
+        resign_attachment
+
+    Attachment:
+        PDF, DOC, DOCX, JPEG, JPG, PNG
+        Maximum 10 MB
+    """
+
+    import os
+
+    # --------------------------------------------------
+    # 1. API KEY VALIDATION
+    # --------------------------------------------------
+
+    ok, error_response = _verify_resign_api_key()
+
+    if not ok:
+        return error_response
+
+    # --------------------------------------------------
+    # 2. REQUEST VALIDATION
+    # --------------------------------------------------
+
+    if request.mimetype != "multipart/form-data":
+        return jsonify({
+            "success": False,
+            "message": "Candidate resignation failed.",
+            "error": "Content-Type must be multipart/form-data."
+        }), 400
+
+    employee_code = (
+        request.form.get("employee_code") or ""
+    ).strip()
+
+    reason = (
+        request.form.get("reason") or ""
+    ).strip()
+
+    if not employee_code:
+        return jsonify({
+            "success": False,
+            "message": "Candidate resignation failed.",
+            "error": "employee_code is required."
+        }), 400
+
+    if not reason:
+        return jsonify({
+            "success": False,
+            "message": "Candidate resignation failed.",
+            "error": "reason is required."
+        }), 400
+
+    if len(reason) > 1000:
+        return jsonify({
+            "success": False,
+            "message": "Candidate resignation failed.",
+            "error": "Reason cannot exceed 1000 characters."
+        }), 400
+
+    # --------------------------------------------------
+    # 3. OPTIONAL ATTACHMENT VALIDATION
+    # --------------------------------------------------
+
+    attachment = request.files.get("resign_attachment")
+
+    attachment_data = None
+    attachment_filename = None
+    attachment_content_type = None
+    attachment_size = None
+
+    if attachment and attachment.filename:
+
+        attachment_filename = os.path.basename(
+            attachment.filename.strip()
+        )
+
+        allowed_extensions = {
+            "pdf",
+            "doc",
+            "docx",
+            "jpeg",
+            "jpg",
+            "png",
+        }
+
+        extension = (
+            attachment_filename.rsplit(".", 1)[-1].lower()
+            if "." in attachment_filename
+            else ""
+        )
+
+        if extension not in allowed_extensions:
+            return jsonify({
+                "success": False,
+                "message": "Candidate resignation failed.",
+                "error": (
+                    "Attachment only supports PDF, DOC, DOCX, "
+                    "JPEG, JPG and PNG."
+                )
+            }), 400
+
+        if len(attachment_filename) > 255:
+            return jsonify({
+                "success": False,
+                "message": "Candidate resignation failed.",
+                "error": "Attachment filename cannot exceed 255 characters."
+            }), 400
+
+        attachment_data = attachment.read(
+            10 * 1024 * 1024 + 1
+        )
+
+        if not attachment_data:
+            return jsonify({
+                "success": False,
+                "message": "Candidate resignation failed.",
+                "error": "The selected attachment is empty."
+            }), 400
+
+        if len(attachment_data) > 10 * 1024 * 1024:
+            return jsonify({
+                "success": False,
+                "message": "Candidate resignation failed.",
+                "error": "Attachment cannot exceed 10 MB."
+            }), 400
+
+        attachment_size = len(attachment_data)
+
+        attachment_content_type = (
+            attachment.mimetype or "application/octet-stream"
+        )[:150]
+
+    # --------------------------------------------------
+    # 4. DATABASE TRANSACTION
+    # --------------------------------------------------
+
+    conn = get_connection()
+
+    try:
+
+        with conn.cursor() as cur:
+
+            # ------------------------------------------
+            # Find candidate by employee code
+            # Lock candidate row during transaction
+            # ------------------------------------------
+
+            cur.execute(
+                """
+                SELECT
+                    id,
+                    name,
+                    employee_code,
+                    status
+                FROM public.candidates
+                WHERE UPPER(TRIM(employee_code)) = UPPER(%s)
+                  AND deleted_at IS NULL
+                ORDER BY id DESC
+                LIMIT 2
+                FOR UPDATE
+                """,
+                (employee_code,)
+            )
+
+            candidates = cur.fetchall()
+
+            if not candidates:
+
+                conn.rollback()
+
+                return jsonify({
+                    "success": False,
+                    "message": "Candidate resignation failed.",
+                    "error": "Employee code not found."
+                }), 404
+
+            if len(candidates) > 1:
+
+                conn.rollback()
+
+                return jsonify({
+                    "success": False,
+                    "message": "Candidate resignation failed.",
+                    "error": (
+                        "Multiple candidates found with this employee code. "
+                        "Please check employee code uniqueness."
+                    )
+                }), 409
+
+            candidate = candidates[0]
+
+            candidate_id = candidate[0]
+            candidate_name = candidate[1]
+            saved_employee_code = candidate[2]
+            current_status = candidate[3]
+
+            # ------------------------------------------
+            # Only joined candidates can resign
+            # ------------------------------------------
+
+            if current_status != "joined":
+
+                conn.rollback()
+
+                return jsonify({
+                    "success": False,
+                    "message": "Candidate resignation failed.",
+                    "error": (
+                        "Only joined candidates can be marked as resign."
+                    ),
+                    "data": {
+                        "candidate_id": candidate_id,
+                        "employee_code": saved_employee_code,
+                        "current_status": current_status
+                    }
+                }), 409
+
+            # ------------------------------------------
+            # Update candidate status
+            # ------------------------------------------
+
+            cur.execute(
+                """
+                UPDATE public.candidates
+                SET
+                    status = 'resign',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                  AND status = 'joined'
+                """,
+                (candidate_id,)
+            )
+
+            if cur.rowcount != 1:
+
+                raise Exception(
+                    "Candidate status could not be updated."
+                )
+
+            # ------------------------------------------
+            # Insert status history
+            # ------------------------------------------
+
+            cur.execute(
+                """
+                INSERT INTO public.candidate_status_history (
+                    candidate_id,
+                    from_status,
+                    to_status,
+                    action,
+                    performed_by_user_id,
+                    performed_by_name,
+                    performed_role,
+                    remarks
+                )
+                VALUES (
+                    %s,
+                    'joined',
+                    'resign',
+                    'resign',
+                    NULL,
+                    'API Client',
+                    'api',
+                    %s
+                )
+                RETURNING id
+                """,
+                (
+                    candidate_id,
+                    reason
+                )
+            )
+
+            history_id = cur.fetchone()[0]
+
+            # ------------------------------------------
+            # Save attachment in history record
+            # ------------------------------------------
+
+            if attachment_data:
+
+                cur.execute(
+                    """
+                    UPDATE public.candidate_status_history
+                    SET
+                        attachment_file_name = %s,
+                        attachment_content_type = %s,
+                        attachment_file_size = %s,
+                        attachment_file_data = %s
+                    WHERE id = %s
+                      AND candidate_id = %s
+                    """,
+                    (
+                        attachment_filename,
+                        attachment_content_type,
+                        attachment_size,
+                        attachment_data,
+                        history_id,
+                        candidate_id
+                    )
+                )
+
+                if cur.rowcount != 1:
+
+                    raise Exception(
+                        "Could not save resignation attachment."
+                    )
+
+        # ----------------------------------------------
+        # Commit
+        # ----------------------------------------------
+
+        conn.commit()
+
+        current_app.logger.info(
+            "API candidate resignation successful: "
+            "candidate_id=%s employee_code=%s ip=%s",
+            candidate_id,
+            saved_employee_code,
+            request.remote_addr
+        )
+
+        return jsonify({
+            "success": True,
+            "message": "Candidate status changed to Resign successfully.",
+            "data": {
+                "candidate_id": candidate_id,
+                "candidate_name": candidate_name,
+                "employee_code": saved_employee_code,
+                "previous_status": "joined",
+                "current_status": "resign",
+                "history_id": history_id,
+                "reason": reason,
+                "attachment": {
+                    "uploaded": bool(attachment_data),
+                    "file_name": attachment_filename,
+                    "file_size": attachment_size
+                }
+            }
+        }), 200
+
+    except Exception:
+
+        conn.rollback()
+
+        current_app.logger.exception(
+            "API candidate resignation failed. "
+            "Employee Code: %s",
+            employee_code
+        )
+
+        return jsonify({
+            "success": False,
+            "message": "Candidate resignation failed.",
+            "error": "Could not process resignation. Check server log."
+        }), 500
+
+    finally:
+
+        conn.close()
+ 
