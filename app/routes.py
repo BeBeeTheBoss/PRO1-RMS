@@ -2089,15 +2089,17 @@ def add_department_head():
                                 employee_code,
                                 password_hash,
                                 role,
-                                department_id
+                                department_id,
+                                created_by
                             )
-                            VALUES (%s, %s, %s, 'department_head', %s)
+                            VALUES (%s, %s, %s, 'department_head', %s, %s)
                             RETURNING id
                         """, (
                             name,
                             employee_code,
                             generate_password_hash(password),
-                            primary_department_id
+                            primary_department_id,
+                            session.get("user_id")
                         ))
 
                         user_id = cur.fetchone()[0]
