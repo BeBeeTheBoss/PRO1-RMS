@@ -222,7 +222,7 @@
 }
 table {
     width: 100%;
-    min-width: 1250px;
+    min-width: 1400px;
     border-collapse: collapse;
 }
 thead th {
@@ -727,7 +727,51 @@ tbody tr:last-child td { border-bottom: none; }
     background: #e5defe;
     border-color: #c9bdf5;
 }
+/* QR / LINK ACTIONS */
+.exam-link-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
 
+.exam-link-btn {
+    height: 32px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: .2s ease;
+}
+
+.open-link-btn {
+    color: #3474d5;
+    background: #edf4ff;
+    border: 1px solid #d9e8ff;
+}
+
+.open-link-btn:hover {
+    color: #fff;
+    background: #3474d5;
+    border-color: #3474d5;
+}
+
+.open-qr-btn {
+    color: #635bdb;
+    background: #f0efff;
+    border: 1px solid #e1defe;
+}
+
+.open-qr-btn:hover {
+    color: #fff;
+    background: #635bdb;
+    border-color: #635bdb;
+}
 /* RESPONSIVE */
 @media(max-width: 900px) {
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -897,6 +941,7 @@ tbody tr:last-child td { border-bottom: none; }
                         <th>Wrong</th>
                         <th>Score</th>
                         <th>Method</th>
+                        <th>QR / Link</th>
                         <th>Status</th>
                         <th>Submitted Date</th>
                         <th>Action</th>
@@ -976,7 +1021,45 @@ tbody tr:last-child td { border-bottom: none; }
                         <td>
                             {{ (row.exam_method or '—')|upper }}
                         </td>
+                        <td>
+                            {% if row.public_url %}
 
+                                <div class="exam-link-actions">
+
+                                    <a href="{{ row.public_url }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="exam-link-btn open-link-btn"
+                                    title="Open Public Exam Link">
+                                        <i class="fas fa-external-link-alt"></i>
+                                        Link
+                                    </a>
+
+                                    {% if row.public_token %}
+
+                                        <a href="{{ url_for(
+                                                'exam.exam_qr',
+                                                assignment_id=row.id,
+                                                token=row.public_token
+                                            ) }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="exam-link-btn open-qr-btn"
+                                        title="View QR Code">
+                                            <i class="fas fa-qrcode"></i>
+                                            QR Code
+                                        </a>
+
+                                    {% endif %}
+
+                                </div>
+
+                            {% else %}
+
+                                <span style="color:#929bb0;">Not Available</span>
+
+                            {% endif %}
+                        </td>
                         <td>
                             <span class="status {{ row.status }}">
                                 {{ row.status|replace('_', ' ') }}
@@ -1011,7 +1094,7 @@ tbody tr:last-child td { border-bottom: none; }
                 {% else %}
 
                     <tr>
-                        <td colspan="14" class="empty">
+                        <td colspan="15" class="empty">
 
                             <div class="empty-icon">
                                 <i class="fas fa-search"></i>

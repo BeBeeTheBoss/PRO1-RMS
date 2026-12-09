@@ -294,12 +294,7 @@
     font-size:12px; color:#34405a; display:block;
     overflow-wrap:anywhere; line-height:1.5;
 }
-.expiry {
-    background:#fff8e9; border:1px solid #f7edcf; color:#a77923;
-    border-radius:10px; padding:12px 14px; font-size:11px;
-    margin-top:15px; line-height:1.6;
-}
-.expiry i { margin-right:6px; }
+
 .link-section { border-top:1px solid #edf0f5; padding-top:21px; }
 .link-section label {
     display:block; font-size:11px; font-weight:800;
@@ -406,8 +401,11 @@
                     <div class="panel-heading">
                         <div class="panel-icon"><i class="fa-solid fa-users"></i></div>
                         <div>
-                            <h3 class="panel-title">Today's Scheduled Interviews</h3>
-                            <div class="panel-subtitle">Select one candidate to assign an examination.</div>
+                            <h3 class="panel-title">Scheduled Interviews</h3>
+                            <div class="panel-subtitle">
+                                Select a candidate with an existing interview schedule.
+                                You can assign examinations in advance.
+                            </div>                        
                         </div>
                     </div>
                 </div>
@@ -438,21 +436,25 @@
                         <span class="candidate-details">
                             <span class="candidate-name">{{ candidate.name }}</span>
                             <span class="candidate-meta">
-                                {{ candidate.position or 'Position not specified' }}
+                                ID: {{ candidate.candidate_id }}
+                                . {{ candidate.position or 'Position not specified' }}
                                 · {{ candidate.department_name }}
                                 · {{ candidate.interview_stage|replace('_',' ')|title }}
                             </span>
                         </span>
 
                         <span class="candidate-time">
+                            <i class="fa-regular fa-calendar"></i>
+                            {{ candidate.interview_date.strftime('%d %b %Y') }}
+                            <br>
                             <i class="fa-regular fa-clock"></i>
-                            {{ candidate.interview_time.strftime('%I:%M %p') if candidate.interview_time else 'Time not set' }}
+                            {{ candidate.interview_time.strftime('%I:%M %p') }}
                         </span>
                     </label>
                     {% else %}
                     <div class="empty">
                         <i class="fa-regular fa-calendar-xmark"></i>
-                        No scheduled interviews available today.
+                        No scheduled interviews available.
                     </div>
                     {% endfor %}
                 </div>
@@ -589,37 +591,50 @@
                 </div>
             </section>
 
-            <!-- EXAM DELIVERY -->
+            
+            <!-- EXAM DURATION -->
             <section class="panel">
                 <div class="panel-header">
                     <div class="panel-heading">
-                        <div class="panel-icon"><i class="fa-solid fa-paper-plane"></i></div>
+                        <div class="panel-icon">
+                            <i class="fa-solid fa-clock"></i>
+                        </div>
                         <div>
-                            <h3 class="panel-title">Exam Delivery</h3>
+                            <h3 class="panel-title">Exam Duration</h3>
                             <div class="panel-subtitle">
-                                Choose how the candidate will access the examination.
+                                Set the examination time before assigning the exam.
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="choice-row">
-                    <label class="choice">
-                        <input type="radio" name="exam_method" value="direct" checked>
-                        Direct Exam
-                    </label>
-                    <label class="choice">
-                        <input type="radio" name="exam_method" value="qr">
-                        QR Code / Public Link
-                    </label>
+                <div class="grid">
+                    <div class="field">
+                        <label>
+                            Exam Duration (Minutes)
+                            <span class="required-star">*</span>
+                        </label>
+
+                        <input
+                            type="number"
+                            name="exam_duration_minutes"
+                            id="examDuration"
+                            min="1"
+                            step="1"
+                            placeholder="Enter duration in minutes"
+                            required
+                        >
+                    </div>
                 </div>
 
                 <div class="info">
-                    <i class="fa-solid fa-clock"></i>
-                    Exam duration: <strong>30 minutes</strong>.
-                    QR / Public link expires after <strong>60 minutes</strong>.
+                    <i class="fa-solid fa-circle-info"></i>
+                    The countdown starts only when the candidate starts
+                    the examination. The QR Code and examination link
+                    will not expire.
                 </div>
             </section>
+
 
             <!-- ACTIONS -->
             <div class="actions">
@@ -687,15 +702,17 @@
                                 <small>Sub Department</small>
                                 <strong>{{ assignment.sub_department_name|default(assignment.sub_department, true) }}</strong>
                             </div>
+                            <div class="info-item">
+                                <small>Exam Duration</small>
+                                <strong>{{ assignment.exam_duration_minutes }} minutes</strong>
+                            </div>
                         </div>
 
-                        <div class="expiry">
-                            <i class="fa-solid fa-clock"></i>
-                            Link expires:
-                            <strong>
-                                {{ expires_at.strftime('%Y-%m-%d %H:%M:%S %Z') if expires_at else '—' }}
-                            </strong>
-                        </div>
+                        <div class="info">
+                            <i class="fa-solid fa-circle-info"></i>
+                            This examination link does not expire.
+                            The candidate can start the exam when the scheduled interview time arrives.
+                        </div>  
                     </div>
                 </div>
 

@@ -19,8 +19,7 @@ from app.db import get_connection
 
 exam_bp = Blueprint("exam", __name__)
 
-EXAM_DURATION_MINUTES = 30
-LINK_LIFETIME_MINUTES = 60
+
 ALLOWED_ROLES = {"super_admin", "department_head"}
 
 
@@ -133,38 +132,122 @@ def _assignment_expired(assignment):
 
 
 def _finalize_assignment(conn, cur, assignment):
-    snapshot = _json_value(assignment["question_snapshot"]) or []
-    answers = _json_value(assignment.get("answers")) or {}
+
+    snapshot = _json_value(
+        assignment["question_snapshot"]
+    ) or []
+
+    answers = _json_value(
+        assignment.get("answers")
+    ) or {}
+
+    # Determine final status
+    final_status = (
+        "expired"
+        if _assignment_expired(assignment)
+        else "submitted"
+    )
+
     correct = 0
     wrong = 0
     total_points = Decimal("0")
     earned_points = Decimal("0")
 
     for index, question in enumerate(snapshot):
-        total_points += Decimal(str(question.get("points", 1)))
+
+        total_points += Decimal(
+            str(question.get("points", 1))
+        )
+
         chosen = answers.get(str(index))
-        if chosen is not None and str(chosen) == str(question.get("correct_option")):
+
+        if (
+            chosen is not None
+            and str(chosen) == str(
+                question.get("correct_option")
+            )
+        ):
             correct += 1
-            earned_points += Decimal(str(question.get("points", 1)))
+            earned_points += Decimal(
+                str(question.get("points", 1))
+            )
         else:
             wrong += 1
 
-    score = (earned_points / total_points * Decimal("100")) if total_points else Decimal("0")
+    score = (
+        earned_points / total_points * Decimal("100")
+        if total_points
+        else Decimal("0")
+    )
+
     cur.execute("""
         UPDATE exam_assignments
-        SET status = 'submitted',
+
+        SET
+            status = %s,
             submitted_at = NOW(),
             correct_answers = %s,
             wrong_answers = %s,
             score = %s,
             total_points = %s,
             updated_at = NOW()
+
         WHERE id = %s
+          AND status = 'in_progress'
+
         RETURNING *
-    """, (correct, wrong, score.quantize(Decimal("0.01")),
-          total_points, assignment["id"]))
+
+    """, (
+        final_status,
+        correct,
+        wrong,
+        score.quantize(Decimal("0.01")),
+        total_points,
+        assignment["id"]
+    ))
+
     return cur.fetchone()
 
+def _get_interview_start(cur, assignment_id):
+    """
+    Get the assigned interview datetime in Yangon timezone.
+    Returns None if the interview schedule is unavailable.
+    """
+    cur.execute("""
+        SELECT
+            (
+                ci.interview_date + ci.interview_time
+            ) AT TIME ZONE 'Asia/Yangon' AS interview_start_at,
+
+            (
+                (
+                    ci.interview_date + ci.interview_time
+                ) AT TIME ZONE 'Asia/Yangon'
+            ) <= NOW() AS can_start
+
+        FROM exam_assignments ea
+
+        JOIN candidate_interviews ci
+            ON ci.id = ea.interview_id
+
+        WHERE ea.id = %s
+
+        LIMIT 1
+    """, (assignment_id,))
+
+    return cur.fetchone()
+
+
+def _get_assignment_start_status(cur, assignment_id):
+    """
+    Check whether the candidate can start the assigned exam.
+    """
+    schedule = _get_interview_start(cur, assignment_id)
+
+    if not schedule:
+        return False, None
+
+    return bool(schedule["can_start"]), schedule["interview_start_at"]
 
 
 def _load_exam_sets(cur, department_id=None):
@@ -1415,6 +1498,7 @@ def exam_toggle(exam_set_id):
 
     return redirect(url_for("exam.exam_list"))
 
+
 @exam_bp.route("/exams/assign", methods=["GET", "POST"])
 def exam_assign():
     denied = _require_exam_role()
@@ -1427,9 +1511,9 @@ def exam_assign():
         cur = _dict_cursor(conn)
         dept_scope = _scope_department()
 
-        # -----------------------------------------
-        # LOAD TODAY'S SCHEDULED INTERVIEW CANDIDATES
-        # -----------------------------------------
+        # =========================================
+        # LOAD SCHEDULED INTERVIEW CANDIDATES
+        # =========================================
 
         cur.execute("""
             SELECT
@@ -1457,11 +1541,9 @@ def exam_assign():
                 ON d.id = c.department_id
 
             WHERE c.deleted_at IS NULL
-
-              AND ci.interview_date =
-                  (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Yangon')::date
-
               AND ci.status = 'scheduled'
+              AND ci.interview_date IS NOT NULL
+              AND ci.interview_time IS NOT NULL
 
               AND (%s IS NULL OR c.department_id = %s)
 
@@ -1477,50 +1559,46 @@ def exam_assign():
               )
 
             ORDER BY
+                ci.interview_date ASC,
                 ci.interview_time ASC,
                 c.name ASC
+
         """, (dept_scope, dept_scope))
 
         candidates = cur.fetchall()
 
         # =========================================
-        # POST REQUEST
+        # POST
         # =========================================
 
         if request.method == "POST":
 
             interview_id = request.form.get(
-                "interview_id",
-                type=int
+                "interview_id", type=int
             )
 
             exam_set_id = request.form.get(
-                "exam_set_id",
-                type=int
+                "exam_set_id", type=int
             )
 
-            # Use sub_department_id instead of name
             sub_department_id = request.form.get(
-                "sub_department_id",
-                type=int
+                "sub_department_id", type=int
             )
 
             count = request.form.get(
-                "question_count",
-                type=int
+                "question_count", type=int
+            )
+
+            duration = request.form.get(
+                "exam_duration_minutes", type=int
             )
 
             selection = (
                 request.form.get("selection_method") or ""
             ).strip().lower()
 
-            method = (
-                request.form.get("exam_method") or ""
-            ).strip().lower()
-
             selected_ids = request.form.getlist(
-                "question_ids",
-                type=int
+                "question_ids", type=int
             )
 
             # -----------------------------------------
@@ -1533,37 +1611,33 @@ def exam_assign():
                 or not sub_department_id
                 or not count
                 or count < 1
+                or not duration
+                or duration < 1
             ):
                 flash(
-                    "Please complete all exam assignment fields.",
+                    "Please complete all exam assignment fields, including a valid exam duration.",
                     "error"
                 )
+                return redirect(url_for("exam.exam_assign"))
 
-                return redirect(
-                    url_for("exam.exam_assign")
-                )
-
-            if (
-                selection not in {"random", "manual"}
-                or method not in {"direct", "qr"}
-            ):
+            if selection not in {"random", "manual"}:
                 flash(
-                    "Invalid exam selection method.",
+                    "Invalid question selection method.",
                     "error"
                 )
-
-                return redirect(
-                    url_for("exam.exam_assign")
-                )
+                return redirect(url_for("exam.exam_assign"))
 
             # -----------------------------------------
             # VALIDATE INTERVIEW
+            # Future interviews are allowed.
             # -----------------------------------------
 
             cur.execute("""
                 SELECT
                     ci.id,
                     ci.candidate_id,
+                    ci.interview_date,
+                    ci.interview_time,
                     c.department_id
 
                 FROM candidate_interviews ci
@@ -1572,17 +1646,14 @@ def exam_assign():
                     ON c.id = ci.candidate_id
 
                 WHERE ci.id = %s
-
                   AND c.deleted_at IS NULL
-
-                  AND ci.interview_date =
-                      (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Yangon')::date
-
+                  AND ci.interview_date IS NOT NULL
+                  AND ci.interview_time IS NOT NULL
                   AND ci.status = 'scheduled'
-
                   AND (%s IS NULL OR c.department_id = %s)
 
                 FOR UPDATE OF ci
+
             """, (
                 interview_id,
                 dept_scope,
@@ -1596,13 +1667,10 @@ def exam_assign():
                     "Selected interview is unavailable or no longer valid.",
                     "error"
                 )
-
-                return redirect(
-                    url_for("exam.exam_assign")
-                )
+                return redirect(url_for("exam.exam_assign"))
 
             # -----------------------------------------
-            # PREVENT DUPLICATE ACTIVE ASSIGNMENT
+            # PREVENT DUPLICATE ASSIGNMENT
             # -----------------------------------------
 
             cur.execute("""
@@ -1617,17 +1685,12 @@ def exam_assign():
                 LIMIT 1
             """, (interview_id,))
 
-            existing_assignment = cur.fetchone()
-
-            if existing_assignment:
+            if cur.fetchone():
                 flash(
                     "An exam has already been assigned to this interview.",
                     "error"
                 )
-
-                return redirect(
-                    url_for("exam.exam_assign")
-                )
+                return redirect(url_for("exam.exam_assign"))
 
             # -----------------------------------------
             # VALIDATE SUB DEPARTMENT
@@ -1642,11 +1705,8 @@ def exam_assign():
                 FROM sub_departments sd
 
                 WHERE sd.id = %s
-
                   AND sd.department_id = %s
-
                   AND sd.is_active = TRUE
-
                   AND sd.deleted_at IS NULL
 
                 LIMIT 1
@@ -1662,19 +1722,14 @@ def exam_assign():
                     "Selected sub department does not belong to this candidate's department or is no longer available.",
                     "error"
                 )
-
-                return redirect(
-                    url_for("exam.exam_assign")
-                )
+                return redirect(url_for("exam.exam_assign"))
 
             # -----------------------------------------
             # VALIDATE EXAM SET
-            # Exact department_id + sub_department_id
             # -----------------------------------------
 
             cur.execute("""
-                SELECT
-                    es.*
+                SELECT es.*
 
                 FROM exam_sets es
 
@@ -1683,17 +1738,11 @@ def exam_assign():
                    AND sd.department_id = es.department_id
 
                 WHERE es.id = %s
-
                   AND es.department_id = %s
-
                   AND es.sub_department_id = %s
-
                   AND es.deleted_at IS NULL
-
                   AND es.is_active = TRUE
-
                   AND sd.is_active = TRUE
-
                   AND sd.deleted_at IS NULL
 
                   AND (
@@ -1702,7 +1751,6 @@ def exam_assign():
                   )
 
                 LIMIT 1
-
             """, (
                 exam_set_id,
                 interview["department_id"],
@@ -1718,13 +1766,10 @@ def exam_assign():
                     "Selected exam does not belong to this candidate's department and sub department, or is no longer available.",
                     "error"
                 )
-
-                return redirect(
-                    url_for("exam.exam_assign")
-                )
+                return redirect(url_for("exam.exam_assign"))
 
             # -----------------------------------------
-            # LOAD QUESTIONS FROM SELECTED QUESTION BANK
+            # LOAD QUESTION BANK
             # -----------------------------------------
 
             cur.execute("""
@@ -1749,13 +1794,10 @@ def exam_assign():
                     "Question count exceeds the available question bank.",
                     "error"
                 )
-
-                return redirect(
-                    url_for("exam.exam_assign")
-                )
+                return redirect(url_for("exam.exam_assign"))
 
             # -----------------------------------------
-            # VALIDATE PREVIEW QUESTION IDS
+            # VALIDATE SELECTED QUESTIONS
             # -----------------------------------------
 
             if (
@@ -1766,10 +1808,7 @@ def exam_assign():
                     "Please select exactly the requested number of questions.",
                     "error"
                 )
-
-                return redirect(
-                    url_for("exam.exam_assign")
-                )
+                return redirect(url_for("exam.exam_assign"))
 
             by_id = {
                 q["id"]: q
@@ -1781,14 +1820,7 @@ def exam_assign():
                     "Invalid question selection. Please try again.",
                     "error"
                 )
-
-                return redirect(
-                    url_for("exam.exam_assign")
-                )
-
-            # -----------------------------------------
-            # USE EXACT PREVIEWED QUESTIONS
-            # -----------------------------------------
+                return redirect(url_for("exam.exam_assign"))
 
             chosen = [
                 by_id[qid]
@@ -1796,7 +1828,7 @@ def exam_assign():
             ]
 
             # -----------------------------------------
-            # CREATE QUESTION SNAPSHOT
+            # QUESTION SNAPSHOT
             # -----------------------------------------
 
             snapshot = []
@@ -1811,31 +1843,23 @@ def exam_assign():
                 })
 
             # -----------------------------------------
-            # QR TOKEN
+            # GENERATE QR TOKEN
+            # No expiration.
             # -----------------------------------------
 
-            raw_token = (
-                secrets.token_urlsafe(32)
-                if method == "qr"
-                else None
-            )
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = _hash_token(raw_token)
 
-            token_hash = (
-                _hash_token(raw_token)
-                if raw_token
-                else None
-            )
-
-            link_expiry = (
-                _now() + timedelta(
-                    minutes=LINK_LIFETIME_MINUTES
-                )
-                if raw_token
-                else None
+            # Actual public endpoint in this file:
+            # /exam/<token>
+            public_url = url_for(
+                "exam.public_exam",
+                token=raw_token,
+                _external=True
             )
 
             # -----------------------------------------
-            # SAVE EXAM ASSIGNMENT
+            # SAVE ASSIGNMENT
             # -----------------------------------------
 
             cur.execute("""
@@ -1850,12 +1874,14 @@ def exam_assign():
                     token_hash,
                     link_expires_at,
                     total_questions,
+                    exam_duration_minutes,
+                    public_url,
                     created_by
                 )
 
                 VALUES (
-                    %s, %s, %s, %s, %s,
-                    %s, %s, %s, %s, %s
+                    %s, %s, %s, %s, 'qr',
+                    %s, %s, NULL, %s, %s, %s, %s
                 )
 
                 RETURNING id
@@ -1865,11 +1891,11 @@ def exam_assign():
                 interview["candidate_id"],
                 exam_set_id,
                 selection,
-                method,
                 Json(snapshot),
                 token_hash,
-                link_expiry,
                 len(snapshot),
+                duration,
+                public_url,
                 session.get("user_id")
             ))
 
@@ -1877,34 +1903,18 @@ def exam_assign():
 
             conn.commit()
 
-            # -----------------------------------------
-            # REDIRECT
-            # -----------------------------------------
-
-            if method == "qr":
-                return redirect(
-                    url_for(
-                        "exam.exam_qr",
-                        assignment_id=assignment_id,
-                        token=raw_token
-                    )
-                )
-
             return redirect(
                 url_for(
-                    "exam.exam_preview",
-                    assignment_id=assignment_id
+                    "exam.exam_qr",
+                    assignment_id=assignment_id,
+                    token=raw_token
                 )
             )
 
-        
         # =========================================
-        # GET REQUEST
+        # GET
         # =========================================
 
-        # LOAD ACTIVE SUB DEPARTMENTS
-        # These belong to the candidate's selected department.
-        # Candidate's own sub department is NOT used.
         cur.execute("""
             SELECT
                 sd.id,
@@ -1914,28 +1924,19 @@ def exam_assign():
             FROM sub_departments sd
 
             WHERE sd.is_active = TRUE
-
               AND sd.deleted_at IS NULL
-
               AND (
                   %s IS NULL
                   OR sd.department_id = %s
               )
 
-            ORDER BY
-                sd.sub_department_name ASC
-        """, (
-            dept_scope,
-            dept_scope
-        ))
+            ORDER BY sd.sub_department_name ASC
+
+        """, (dept_scope, dept_scope))
 
         sub_departments = cur.fetchall()
 
-        # LOAD ACTIVE EXAM SETS
-        exam_sets = _load_exam_sets(
-            cur,
-            dept_scope
-        )
+        exam_sets = _load_exam_sets(cur, dept_scope)
 
         return render_template(
             "exams/assign_exam.html",
@@ -1943,7 +1944,6 @@ def exam_assign():
             exam_sets=exam_sets,
             sub_departments=sub_departments
         )
-
 
     except HTTPException:
         conn.rollback()
@@ -1961,12 +1961,11 @@ def exam_assign():
             "error"
         )
 
-        return redirect(
-            url_for("exam.exam_assign")
-        )
+        return redirect(url_for("exam.exam_assign"))
 
     finally:
         conn.close()
+
 
 @exam_bp.route("/exams/questions")
 def exam_questions_api():
@@ -2020,312 +2019,434 @@ def exam_preview(assignment_id):
         conn.close()
 
 
+
 @exam_bp.route("/exams/assignments/<int:assignment_id>/qr")
 def exam_qr(assignment_id):
     denied = _require_exam_role()
     if denied:
         return denied
+
     token = request.args.get("token", "")
+
     conn = _db()
+
     try:
         cur = _dict_cursor(conn)
+
         assignment = _get_assignment(cur, assignment_id)
+
         if not assignment or assignment["exam_method"] != "qr":
             abort(404)
-        
-        # ✅ Department Head Permission Check
+
+        # Department Head Permission
         if _scope_department():
-            cur.execute("SELECT department_id FROM candidates WHERE id=%s",
-                        (assignment["candidate_id"],))
+            cur.execute("""
+                SELECT department_id
+                FROM candidates
+                WHERE id = %s
+            """, (assignment["candidate_id"],))
+
             row = cur.fetchone()
+
             if not row or row["department_id"] != _scope_department():
                 abort(403)
 
+        # Verify token
         if not token or not secrets.compare_digest(
-            _hash_token(token), assignment["token_hash"] or ""
+            _hash_token(token),
+            assignment["token_hash"] or ""
         ):
             abort(403)
 
-        public_url = url_for("exam.public_exam", token=token, _external=True)
-        expires_at = _as_utc(assignment.get("link_expires_at"))
+        public_url = assignment.get("public_url")
+
+        if not public_url:
+            public_url = url_for(
+                "exam.public_exam",
+                token=token,
+                _external=True
+            )
+
         qr_filename = f"exam_{assignment_id}.png"
-        qr_path = os.path.join(current_app.root_path, "static", "exam_qr", qr_filename)
-        os.makedirs(os.path.dirname(qr_path), exist_ok=True)
+
+        qr_path = os.path.join(
+            current_app.root_path,
+            "static",
+            "exam_qr",
+            qr_filename
+        )
+
+        os.makedirs(
+            os.path.dirname(qr_path),
+            exist_ok=True
+        )
+
         try:
             import qrcode
+
             qrcode.make(public_url).save(qr_path)
-            qr_url = url_for("static", filename=f"exam_qr/{qr_filename}")
+
+            qr_url = url_for(
+                "static",
+                filename=f"exam_qr/{qr_filename}"
+            )
+
         except ImportError:
             qr_url = None
-            flash("Install qrcode[pil] to generate QR images. The direct link is available.", "warning")
+
+            flash(
+                "Install qrcode[pil] to generate QR images. The public link is available.",
+                "warning"
+            )
 
         return render_template(
             "exams/assign_exam.html",
             assignment=assignment,
             qr_url=qr_url,
             public_url=public_url,
-            expires_at=expires_at,
+            expires_at=None,
             page_mode="qr"
         )
+
     finally:
         conn.close()
+
 
 
 @exam_bp.route("/exam/<token>", methods=["GET", "POST"])
 def public_exam(token):
     conn = _db()
+
     try:
         cur = _dict_cursor(conn)
+
         assignment = _get_assignment_by_token(cur, token)
+
         if not assignment or assignment["exam_method"] != "qr":
             abort(404)
+
+        # Already completed
         if assignment["status"] in ("submitted", "expired"):
-            return render_template("public_exam/exam_finished.html",
-                                   assignment=assignment)
+            return render_template(
+                "public_exam/exam_finished.html",
+                assignment=assignment
+            )
+
+        # Already started
         if assignment["status"] == "in_progress":
-            return redirect(url_for("exam.public_exam_take", token=token))
-        if _now() >= _as_utc(assignment["link_expires_at"]) and assignment["status"] == "ready":
-            cur.execute("""
-                UPDATE exam_assignments SET status='expired', updated_at=NOW()
-                WHERE id=%s AND status='ready'
-            """, (assignment["id"],))
-            conn.commit()
-            return render_template("public_exam/exam_expired.html", assignment=assignment)
+            return redirect(
+                url_for(
+                    "exam.public_exam_take",
+                    token=token
+                )
+            )
+
+        # Only ready assignments can start
+        if assignment["status"] != "ready":
+            abort(403)
+
+        # Validate duration
+        duration = assignment.get("exam_duration_minutes")
+
+        if not duration or duration < 1:
+            current_app.logger.error(
+                "Exam assignment %s has no valid duration",
+                assignment["id"]
+            )
+            abort(400)
+
+        # Check interview date and time
+        can_start, interview_start_at = (
+            _get_assignment_start_status(
+                cur,
+                assignment["id"]
+            )
+        )
 
         if request.method == "POST":
-            if assignment["status"] != "ready":
-                return redirect(url_for("exam.public_exam", token=token))
+
+            if not can_start:
+                flash(
+                    "The examination can only be started at or after the scheduled interview date and time.",
+                    "warning"
+                )
+
+                return redirect(
+                    url_for(
+                        "exam.public_exam",
+                        token=token
+                    )
+                )
+
+            # Atomic start: only one request can change ready -> in_progress.
             cur.execute("""
-                UPDATE exam_assignments
-                SET status='in_progress', started_at=NOW(),
-                    exam_expires_at=NOW() + INTERVAL '30 minutes',
-                    updated_at=NOW()
-                WHERE id=%s AND status='ready'
-                RETURNING id
+                UPDATE exam_assignments ea
+
+                SET
+                    status = 'in_progress',
+                    started_at = NOW(),
+                    exam_expires_at = (
+                        NOW() +
+                        make_interval(
+                            mins => ea.exam_duration_minutes
+                        )
+                    ),
+                    updated_at = NOW()
+
+                WHERE ea.id = %s
+                  AND ea.status = 'ready'
+                  AND ea.exam_duration_minutes > 0
+
+                  AND EXISTS (
+                      SELECT 1
+                      FROM candidate_interviews ci
+                      WHERE ci.id = ea.interview_id
+                        AND ci.interview_date IS NOT NULL
+                        AND ci.interview_time IS NOT NULL
+                        AND (
+                            (
+                                ci.interview_date + ci.interview_time
+                            ) AT TIME ZONE 'Asia/Yangon'
+                        ) <= NOW()
+                  )
+
+                RETURNING ea.id
+
             """, (assignment["id"],))
-            if not cur.fetchone():
+
+            started = cur.fetchone()
+
+            if not started:
                 conn.rollback()
-                return redirect(url_for("exam.public_exam", token=token))
+
+                return redirect(
+                    url_for(
+                        "exam.public_exam",
+                        token=token
+                    )
+                )
+
             conn.commit()
-            return redirect(url_for("exam.public_exam_take", token=token))
-        return render_template("public_exam/exam_entry.html", assignment=assignment)
+
+            return redirect(
+                url_for(
+                    "exam.public_exam_take",
+                    token=token
+                )
+            )
+
+        # GET: show entry page with start availability
+        return render_template(
+            "public_exam/exam_entry.html",
+            assignment=assignment,
+            can_start=can_start,
+            interview_start_at=interview_start_at,
+            exam_duration_minutes=duration
+        )
+
     finally:
         conn.close()
+
 
 
 @exam_bp.route("/exam/<token>/take")
 def public_exam_take(token):
     conn = _db()
+
     try:
         cur = _dict_cursor(conn)
+
         assignment = _get_assignment_by_token(cur, token)
+
         if not assignment:
             abort(404)
+
         if assignment["status"] == "ready":
-            return redirect(url_for("exam.public_exam", token=token))
+            return redirect(
+                url_for("exam.public_exam", token=token)
+            )
+
         if assignment["status"] in ("submitted", "expired"):
-            return render_template("public_exam/exam_finished.html", assignment=assignment)
+            return render_template(
+                "public_exam/exam_finished.html",
+                assignment=assignment
+            )
+
+        if assignment["status"] != "in_progress":
+            abort(403)
+
+        # Server-side time validation
         if _assignment_expired(assignment):
             _finalize_assignment(conn, cur, assignment)
             conn.commit()
-            return render_template("public_exam/exam_finished.html", assignment=assignment)
-        questions = _json_value(assignment["question_snapshot"])
+
+            return render_template(
+                "public_exam/exam_finished.html",
+                assignment=_get_assignment_by_token(cur, token)
+            )
+
+        questions = _json_value(
+            assignment["question_snapshot"]
+        ) or []
+
         # Never send correct_option to candidate browser.
         safe_questions = [
-            {"question": q["question"],
-             "options": q["options"],
-             "points": q.get("points", 1)}
+            {
+                "question": q["question"],
+                "options": q["options"],
+                "points": q.get("points", 1)
+            }
             for q in questions
         ]
-        answers = _json_value(assignment["answers"]) or {}
-        return render_template("public_exam/exam_take.html",
-                               assignment=assignment,
-                               questions=safe_questions,
-                               answers=answers,
-                               token=token,
-                               expires_at=_as_utc(assignment["exam_expires_at"]).isoformat())
+
+        answers = _json_value(
+            assignment["answers"]
+        ) or {}
+
+        return render_template(
+            "public_exam/exam_take.html",
+            assignment=assignment,
+            questions=safe_questions,
+            answers=answers,
+            token=token,
+            expires_at=_as_utc(
+                assignment["exam_expires_at"]
+            ).isoformat()
+        )
+
     finally:
         conn.close()
+
 
 
 @exam_bp.route("/exam/<token>/answer", methods=["POST"])
 def public_exam_save_answer(token):
     conn = _db()
+
     try:
         cur = _dict_cursor(conn)
+
         assignment = _get_assignment_by_token(cur, token)
-        if not assignment or assignment["status"] != "in_progress":
-            return jsonify({"ok": False, "error": "Exam is not active."}), 403
+
+        if (
+            not assignment
+            or assignment["status"] != "in_progress"
+        ):
+            return jsonify({
+                "ok": False,
+                "error": "Exam is not active."
+            }), 403
+
         if _assignment_expired(assignment):
             _finalize_assignment(conn, cur, assignment)
             conn.commit()
-            return jsonify({"ok": False, "error": "Time is over."}), 410
+
+            return jsonify({
+                "ok": False,
+                "error": "Time is over."
+            }), 410
 
         payload = request.get_json(silent=True) or {}
+
         index = payload.get("question_index")
         selected = payload.get("selected_option")
-        snapshot = _json_value(assignment["question_snapshot"]) or []
-        if not isinstance(index, int) or index < 0 or index >= len(snapshot):
-            return jsonify({"ok": False, "error": "Invalid question."}), 400
-        if not isinstance(selected, int) or selected not in range(4):
-            return jsonify({"ok": False, "error": "Invalid option."}), 400
-        answers = _json_value(assignment["answers"]) or {}
+
+        snapshot = _json_value(
+            assignment["question_snapshot"]
+        ) or []
+
+        if (
+            not isinstance(index, int)
+            or isinstance(index, bool)
+            or index < 0
+            or index >= len(snapshot)
+        ):
+            return jsonify({
+                "ok": False,
+                "error": "Invalid question."
+            }), 400
+
+        if (
+            not isinstance(selected, int)
+            or isinstance(selected, bool)
+            or selected not in range(4)
+        ):
+            return jsonify({
+                "ok": False,
+                "error": "Invalid option."
+            }), 400
+
+        answers = _json_value(
+            assignment["answers"]
+        ) or {}
+
         answers[str(index)] = selected
+
         cur.execute("""
             UPDATE exam_assignments
-            SET answers=%s, updated_at=NOW()
-            WHERE id=%s AND status='in_progress'
-        """, (Json(answers), assignment["id"]))
+
+            SET
+                answers = %s,
+                updated_at = NOW()
+
+            WHERE id = %s
+              AND status = 'in_progress'
+              AND exam_expires_at > NOW()
+
+        """, (
+            Json(answers),
+            assignment["id"]
+        ))
+
+        if cur.rowcount == 0:
+            conn.rollback()
+
+            return jsonify({
+                "ok": False,
+                "error": "Time is over."
+            }), 410
+
         conn.commit()
+
         return jsonify({"ok": True})
+
     finally:
         conn.close()
+
 
 
 @exam_bp.route("/exam/<token>/submit", methods=["POST"])
 def public_exam_submit(token):
     conn = _db()
+
     try:
         cur = _dict_cursor(conn)
+
         assignment = _get_assignment_by_token(cur, token)
-        if not assignment:
-            abort(404)
-        if assignment["status"] == "in_progress":
-            _finalize_assignment(conn, cur, assignment)
-            conn.commit()
-        return render_template("public_exam/exam_finished.html",
-                               assignment=_get_assignment_by_token(cur, token))
-    finally:
-        conn.close()
 
-
-@exam_bp.route("/exams/direct/<int:assignment_id>", methods=["GET", "POST"])
-def direct_exam(assignment_id):
-    denied = _require_exam_role()
-    if denied:
-        return denied
-    conn = _db()
-    try:
-        cur = _dict_cursor(conn)
-        assignment = _get_assignment(cur, assignment_id)
-        if not assignment or assignment["exam_method"] != "direct":
-            abort(404)
-        
-        # ✅ Department Head Permission Check
-        if _scope_department():
-            cur.execute("SELECT department_id FROM candidates WHERE id=%s",
-                        (assignment["candidate_id"],))
-            row = cur.fetchone()
-            if not row or row["department_id"] != _scope_department():
-                abort(403)
-
-        if request.method == "POST" and assignment["status"] == "ready":
-            cur.execute("""
-                UPDATE exam_assignments
-                SET status='in_progress', started_at=NOW(),
-                    exam_expires_at=NOW() + INTERVAL '30 minutes',
-                    updated_at=NOW()
-                WHERE id=%s AND status='ready'
-            """, (assignment_id,))
-            conn.commit()
-            return redirect(url_for("exam.direct_exam", assignment_id=assignment_id))
-        if assignment["status"] == "ready":
-            return render_template("public_exam/exam_entry.html",
-                                   assignment=assignment,
-                                   direct_url=url_for("exam.direct_exam", assignment_id=assignment_id))
-        if assignment["status"] in ("submitted", "expired"):
-            return render_template("public_exam/exam_finished.html", assignment=assignment)
-        if _assignment_expired(assignment):
-            _finalize_assignment(conn, cur, assignment)
-            conn.commit()
-            return render_template("public_exam/exam_finished.html", assignment=assignment)
-
-        snapshot = _json_value(assignment["question_snapshot"])
-        safe_questions = [{"question": q["question"], "options": q["options"],
-                           "points": q.get("points", 1)} for q in snapshot]
-        return render_template("public_exam/exam_take.html",
-                               assignment=assignment, questions=safe_questions,
-                               answers=_json_value(assignment["answers"]) or {},
-                               token=None, direct_assignment_id=assignment_id,
-                               expires_at=_as_utc(assignment["exam_expires_at"]).isoformat())
-    finally:
-        conn.close()
-
-
-@exam_bp.route("/exams/direct/<int:assignment_id>/answer", methods=["POST"])
-def direct_exam_save_answer(assignment_id):
-    denied = _require_exam_role()
-    if denied:
-        return denied
-    return _save_direct_answer(assignment_id)
-
-
-def _save_direct_answer(assignment_id):
-    conn = _db()
-    try:
-        cur = _dict_cursor(conn)
-        cur.execute("SELECT * FROM exam_assignments WHERE id=%s", (assignment_id,))
-        assignment = cur.fetchone()
-        if not assignment or assignment["status"] != "in_progress":
-            return jsonify({"ok": False, "error": "Exam is not active."}), 403
-        if _assignment_expired(assignment):
-            _finalize_assignment(conn, cur, assignment)
-            conn.commit()
-            return jsonify({"ok": False, "error": "Time is over."}), 410
-
-        # ✅ Department Head Permission Check
-        if _scope_department():
-            cur.execute("SELECT department_id FROM candidates WHERE id=%s",
-                        (assignment["candidate_id"],))
-            row = cur.fetchone()
-            if not row or row["department_id"] != _scope_department():
-                return jsonify({"ok": False, "error": "Unauthorized."}), 403
-
-        payload = request.get_json(silent=True) or {}
-        index, selected = payload.get("question_index"), payload.get("selected_option")
-        snapshot = _json_value(assignment["question_snapshot"]) or []
-        if not isinstance(index, int) or not 0 <= index < len(snapshot):
-            return jsonify({"ok": False, "error": "Invalid question."}), 400
-        if not isinstance(selected, int) or selected not in range(4):
-            return jsonify({"ok": False, "error": "Invalid option."}), 400
-        answers = _json_value(assignment["answers"]) or {}
-        answers[str(index)] = selected
-        cur.execute("UPDATE exam_assignments SET answers=%s, updated_at=NOW() WHERE id=%s",
-                    (Json(answers), assignment_id))
-        conn.commit()
-        return jsonify({"ok": True})
-    finally:
-        conn.close()
-
-
-@exam_bp.route("/exams/direct/<int:assignment_id>/submit", methods=["POST"])
-def direct_exam_submit(assignment_id):
-    denied = _require_exam_role()
-    if denied:
-        return denied
-    conn = _db()
-    try:
-        cur = _dict_cursor(conn)
-        cur.execute("SELECT * FROM exam_assignments WHERE id=%s", (assignment_id,))
-        assignment = cur.fetchone()
         if not assignment:
             abort(404)
 
-        # ✅ Department Head Permission Check
-        if _scope_department():
-            cur.execute("SELECT department_id FROM candidates WHERE id=%s",
-                        (assignment["candidate_id"],))
-            row = cur.fetchone()
-            if not row or row["department_id"] != _scope_department():
-                abort(403)
-
         if assignment["status"] == "in_progress":
-            _finalize_assignment(conn, cur, assignment)
+            _finalize_assignment(
+                conn,
+                cur,
+                assignment
+            )
             conn.commit()
-        return redirect(url_for("exam.exam_results"))
+
+        updated_assignment = _get_assignment_by_token(
+            cur,
+            token
+        )
+
+        return render_template(
+            "public_exam/exam_finished.html",
+            assignment=updated_assignment
+        )
+
     finally:
         conn.close()
-
 
 
 @exam_bp.route("/exams/results")
@@ -2459,6 +2580,15 @@ def exam_results():
             f"""
             SELECT
                 ea.*,
+
+                -- Extract token from saved public URL for QR preview route
+                NULLIF(
+                    substring(
+                        COALESCE(ea.public_url, '')
+                        FROM '/exam/([^/?]+)'
+                    ),
+                    ''
+                ) AS public_token,
 
                 c.name AS candidate_name,
                 c.position,
