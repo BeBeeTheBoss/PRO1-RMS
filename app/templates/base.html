@@ -2224,7 +2224,8 @@
                 'candidate.add_candidate_page',
                 'candidate.view_candidate',
                 'candidate.candidate_history',
-                'candidate.view_candidates'
+                'candidate.view_candidates',
+                'candidate.interview_schedules'
             ] %}
 
             {% set candidate_open =
@@ -2309,7 +2310,8 @@
                 request.endpoint in [
                     'exam.exam_assign',
                     'exam.exam_preview',
-                    'exam.exam_qr'
+                    'exam.exam_qr',
+                    'exam.exam_results'
                 ]
             %}
 
