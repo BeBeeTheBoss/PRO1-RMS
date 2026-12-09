@@ -4523,6 +4523,7 @@ def postpone_interview(interview_id):
     return redirect_to_schedules()
 
 
+
 @candidate_bp.route(
     "/interview-schedules/<int:interview_id>/status",
     methods=["POST"]
@@ -4532,6 +4533,8 @@ def update_interview_status(interview_id):
 
     from flask import request, session, flash, redirect, url_for
     from werkzeug.exceptions import HTTPException
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
 
     conn = get_connection()
 
@@ -4545,9 +4548,6 @@ def update_interview_status(interview_id):
         ).strip().lower()
 
         # Only allow Scheduled -> Completed.
-        # Cancelled is intentionally not available
-        # through this status update route.
-
         allowed_statuses = {
             "completed"
         }
@@ -4581,6 +4581,9 @@ def update_interview_status(interview_id):
 
         is_super_admin = user_role == "super_admin"
 
+        # Myanmar timezone
+        myanmar_tz = ZoneInfo("Asia/Yangon")
+
         with conn.cursor() as cur:
 
             # -------------------------------------
@@ -4592,7 +4595,9 @@ def update_interview_status(interview_id):
                     ci.id,
                     ci.candidate_id,
                     ci.status,
-                    c.department_id
+                    c.department_id,
+                    ci.interview_date,
+                    ci.interview_time
 
                 FROM candidate_interviews ci
 
@@ -4637,11 +4642,15 @@ def update_interview_status(interview_id):
 
                 current_status = interview["status"]
                 candidate_department_id = interview["department_id"]
+                interview_date = interview["interview_date"]
+                interview_time = interview["interview_time"]
 
             else:
 
                 current_status = interview[2]
                 candidate_department_id = interview[3]
+                interview_date = interview[4]
+                interview_time = interview[5]
 
             current_status = (
                 current_status or ""
@@ -4739,7 +4748,67 @@ def update_interview_status(interview_id):
                 ))
 
             # -------------------------------------
-            # 7. UPDATE STATUS ONCE
+            # 7. CHECK INTERVIEW DATE AND TIME
+            # -------------------------------------
+
+            if not interview_date:
+
+                conn.rollback()
+
+                flash(
+                    "Interview date is missing. Please check the interview schedule.",
+                    "warning"
+                )
+
+                return redirect(url_for(
+                    "candidate.interview_schedules",
+                    stage=request.form.get("stage") or None,
+                    search=request.form.get("search") or None,
+                    branch_id=request.form.get("branch_id") or None,
+                    department_id=request.form.get("department_id") or None,
+                    from_date=request.form.get("from_date") or None,
+                    to_date=request.form.get("to_date") or None,
+                    status=request.form.get("status_filter") or None,
+                    page=request.form.get("page") or 1
+                ))
+
+            # If interview_time is NULL, treat it as 00:00.
+            scheduled_time = (
+                interview_time
+                if interview_time is not None
+                else datetime.min.time()
+            )
+
+            interview_datetime = datetime.combine(
+                interview_date,
+                scheduled_time
+            ).replace(tzinfo=myanmar_tz)
+
+            current_datetime = datetime.now(myanmar_tz)
+
+            if current_datetime < interview_datetime:
+
+                conn.rollback()
+
+                flash(
+                    "You cannot mark this interview as completed before the scheduled interview date and time.",
+                    "warning"
+                )
+
+                return redirect(url_for(
+                    "candidate.interview_schedules",
+                    stage=request.form.get("stage") or None,
+                    search=request.form.get("search") or None,
+                    branch_id=request.form.get("branch_id") or None,
+                    department_id=request.form.get("department_id") or None,
+                    from_date=request.form.get("from_date") or None,
+                    to_date=request.form.get("to_date") or None,
+                    status=request.form.get("status_filter") or None,
+                    page=request.form.get("page") or 1
+                ))
+
+            # -------------------------------------
+            # 8. UPDATE STATUS ONCE
             # -------------------------------------
 
             cur.execute("""
@@ -4778,7 +4847,7 @@ def update_interview_status(interview_id):
                 ))
 
         # -----------------------------------------
-        # 8. COMMIT
+        # 9. COMMIT
         # -----------------------------------------
 
         conn.commit()
@@ -4810,7 +4879,7 @@ def update_interview_status(interview_id):
         conn.close()
 
     # -----------------------------------------
-    # 9. PRESERVE FILTERS AND PAGINATION
+    # 10. PRESERVE FILTERS AND PAGINATION
     # -----------------------------------------
 
     return redirect(url_for(

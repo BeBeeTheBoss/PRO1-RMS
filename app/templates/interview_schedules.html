@@ -645,6 +645,110 @@ Manage interview appointments, schedules and candidate progress.
 .postpone-modal [hidden] {
     display: none !important;
 }
+
+/* COMPLETED STATUS WARNING MODAL */
+.completion-warning-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, .60);
+    backdrop-filter: blur(5px);
+}
+
+.completion-warning-modal.show {
+    display: flex;
+    animation: completionFadeIn .2s ease;
+}
+
+.completion-warning-dialog {
+    width: 100%;
+    max-width: 420px;
+    padding: 30px 28px;
+    border-radius: 20px;
+    background: #fff;
+    text-align: center;
+    box-shadow: 0 25px 70px rgba(15, 23, 42, .25);
+    animation: completionPopupIn .25s ease;
+}
+
+.completion-warning-icon {
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 18px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff7ed;
+    color: #ea580c;
+    font-size: 27px;
+}
+
+.completion-warning-title {
+    margin: 0 0 10px;
+    color: #1e293b;
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.completion-warning-message {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.completion-warning-schedule {
+    margin-top: 18px;
+    padding: 13px;
+    border: 1px solid #fed7aa;
+    border-radius: 11px;
+    background: #fff7ed;
+    color: #9a3412;
+    font-size: 13px;
+    font-weight: 750;
+    line-height: 1.8;
+}
+
+.completion-warning-button {
+    width: 100%;
+    height: 43px;
+    margin-top: 22px;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 750;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.completion-warning-button:hover {
+    background: linear-gradient(135deg, #ea580c, #c2410c);
+    transform: translateY(-1px);
+}
+
+@keyframes completionFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes completionPopupIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
 /* RESPONSIVE */
 @media(max-width:1200px) {
     .interview-stats {grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -1084,6 +1188,8 @@ Manage interview appointments, schedules and candidate progress.
                                         method="POST"
                                         action="{{ url_for('candidate.update_interview_status', interview_id=item.interview_id) }}"
                                         class="status-update-form"
+                                        data-interview-date="{{ item.interview_date.strftime('%Y-%m-%d') if item.interview_date else '' }}"
+                                        data-interview-time="{{ item.interview_time.strftime('%H:%M') if item.interview_time else '00:00' }}"
                                     >
                                         <input type="hidden" name="stage" value="{{ selected_stage or '' }}">
                                         <input type="hidden" name="search" value="{{ search or '' }}">
@@ -1328,6 +1434,49 @@ Manage interview appointments, schedules and candidate progress.
 </div>
 
 
+<!-- COMPLETED STATUS WARNING POPUP -->
+<div
+    class="completion-warning-modal"
+    id="completionWarningModal"
+    aria-hidden="true"
+>
+    <div
+        class="completion-warning-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="completionWarningTitle"
+    >
+
+        <div class="completion-warning-icon">
+            <i class="fa-solid fa-clock"></i>
+        </div>
+
+        <h3 class="completion-warning-title" id="completionWarningTitle">
+            Interview Not Started Yet
+        </h3>
+
+        <p class="completion-warning-message">
+            You cannot mark this interview as completed before
+            its scheduled date and time.
+        </p>
+
+        <div
+            class="completion-warning-schedule"
+            id="completionWarningSchedule"
+        ></div>
+
+        <button
+            type="button"
+            class="completion-warning-button"
+            id="closeCompletionWarning"
+        >
+            <i class="fa-solid fa-check"></i>
+            OK, Got it
+        </button>
+
+    </div>
+</div>
+
 <!-- POSTPONE MODAL -->
 <div class="postpone-modal" id="postponeModal" aria-hidden="true">
 
@@ -1564,6 +1713,191 @@ Manage interview appointments, schedules and candidate progress.
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+
+
+    // =========================================
+    // PREVENT COMPLETED BEFORE INTERVIEW TIME
+    // MYANMAR TIMEZONE UTC+06:30
+    // =========================================
+
+    const completionWarningModal = document.getElementById(
+        "completionWarningModal"
+    );
+
+    const completionWarningSchedule = document.getElementById(
+        "completionWarningSchedule"
+    );
+
+    const closeCompletionWarning = document.getElementById(
+        "closeCompletionWarning"
+    );
+
+
+    // Format date for popup
+    function formatCompletionDate(dateString) {
+
+        if (!dateString) return "-";
+
+        const parts = dateString.split("-");
+
+        const date = new Date(
+            Number(parts[0]),
+            Number(parts[1]) - 1,
+            Number(parts[2])
+        );
+
+        return date.toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric"
+        });
+    }
+
+
+    // Format time for popup
+    function formatCompletionTime(timeString) {
+
+        if (!timeString) return "-";
+
+        const parts = timeString.split(":");
+
+        let hours = Number(parts[0]);
+        const minutes = parts[1];
+
+        const suffix = hours >= 12 ? "PM" : "AM";
+
+        hours = hours % 12 || 12;
+
+        return (
+            String(hours).padStart(2, "0") +
+            ":" +
+            minutes +
+            " " +
+            suffix
+        );
+    }
+
+
+    // Open warning popup
+    function showCompletionWarning(date, time) {
+
+        completionWarningSchedule.innerHTML =
+            '<i class="fa-solid fa-calendar-day"></i> ' +
+            formatCompletionDate(date) +
+            '<br>' +
+            '<i class="fa-regular fa-clock"></i> ' +
+            formatCompletionTime(time);
+
+        completionWarningModal.classList.add("show");
+
+        completionWarningModal.setAttribute(
+            "aria-hidden",
+            "false"
+        );
+
+        closeCompletionWarning.focus();
+    }
+
+
+    // Close warning popup
+    function hideCompletionWarning() {
+
+        completionWarningModal.classList.remove("show");
+
+        completionWarningModal.setAttribute(
+            "aria-hidden",
+            "true"
+        );
+    }
+
+
+    // Intercept status form submission
+    document.querySelectorAll(".status-update-form").forEach(function (form) {
+
+        form.addEventListener("submit", function (event) {
+
+            const statusSelect = form.querySelector(
+                'select[name="status"]'
+            );
+
+            if (!statusSelect || statusSelect.value !== "completed") {
+                return;
+            }
+
+            const interviewDate = form.dataset.interviewDate;
+            const interviewTime = form.dataset.interviewTime || "00:00";
+
+            if (!interviewDate) {
+                event.preventDefault();
+
+                alert(
+                    "Interview date is missing. Please check the interview schedule."
+                );
+
+                return;
+            }
+
+            // Interpret scheduled time as Myanmar time (UTC+06:30)
+            const scheduledDateTime = new Date(
+                interviewDate +
+                "T" +
+                interviewTime +
+                ":00+06:30"
+            );
+
+            const currentDateTime = new Date();
+
+            if (
+                Number.isNaN(scheduledDateTime.getTime()) ||
+                currentDateTime < scheduledDateTime
+            ) {
+
+                event.preventDefault();
+
+                showCompletionWarning(
+                    interviewDate,
+                    interviewTime
+                );
+
+                return;
+            }
+
+        });
+
+    });
+
+
+    // Popup button
+    closeCompletionWarning.addEventListener(
+        "click",
+        hideCompletionWarning
+    );
+
+
+    // Click outside popup to close
+    completionWarningModal.addEventListener(
+        "click",
+        function (event) {
+
+            if (event.target === completionWarningModal) {
+                hideCompletionWarning();
+            }
+
+        }
+    );
+
+
+    // ESC key
+    document.addEventListener("keydown", function (event) {
+
+        if (
+            event.key === "Escape" &&
+            completionWarningModal.classList.contains("show")
+        ) {
+            hideCompletionWarning();
+        }
+
+    });
 
     // =========================================
     // FILTER ELEMENTS
