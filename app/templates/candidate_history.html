@@ -827,9 +827,7 @@ responsible user. {% endblock %} {% block extra_css %}
 
             <br />
 
-            By {{ event.performed_by_name }}{% if event.performed_role %} ({{
-            event.performed_role|replace('_',' ')|title }}) {% endif %}
-
+            By {{ event.performed_by_name }}
             <br />
 
             {% if event.created_at %} {{ event.created_at.strftime('%d %b %Y,
@@ -1041,24 +1039,15 @@ responsible user. {% endblock %} {% block extra_css %}
               </div>
 
               <div class="edit-head-sub">
-                <span> By <strong>{{ event.performed_by_name }}</strong> </span>
+                <span>By <strong>{{ event.performed_by_name }}</strong></span>
 
-                {% if event.performed_role %}
-
+                {% if event.created_at %}
                 <span class="sep">·</span>
-
-                <span>{{ event.performed_role|replace('_',' ')|title }}</span>
-
-                {% endif %} {% if event.created_at %}
-
-                <span class="sep">·</span>
-
                 <span class="edit-time">
-                  {{ event.created_at.strftime('%d %b %Y, %I:%M %p') }}
+                    {{ event.created_at.strftime('%d %b %Y, %I:%M %p') }}
                 </span>
-
                 {% endif %}
-              </div>
+            </div>
             </div>
           </div>
 
