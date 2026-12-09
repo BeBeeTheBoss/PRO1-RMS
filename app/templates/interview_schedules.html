@@ -641,6 +641,10 @@ Manage interview appointments, schedules and candidate progress.
 .email-preview-textarea::-webkit-scrollbar-thumb:hover {background:#a5b4fc;}
 .email-preview-textarea:focus {outline:none;border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.10);}
 
+/* Ensure hidden modal sections remain hidden */
+.postpone-modal [hidden] {
+    display: none !important;
+}
 /* RESPONSIVE */
 @media(max-width:1200px) {
     .interview-stats {grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -1338,14 +1342,19 @@ Manage interview appointments, schedules and candidate progress.
                 <div class="postpone-header-icon">
                     <i class="fa-solid fa-calendar-plus"></i>
                 </div>
+
                 <div>
                     <h3 id="postponeModalTitle">Postpone Interview</h3>
-                    <p>Update the interview schedule and send an email notification.</p>
+                    <p id="postponeModalSubtitle">
+                        Update the interview schedule and send an email notification.
+                    </p>
                 </div>
             </div>
 
-            <button type="button" class="postpone-close"
-                    id="closePostponeModal" aria-label="Close modal">
+            <button type="button"
+                    class="postpone-close"
+                    id="closePostponeModal"
+                    aria-label="Close modal">
                 <i class="fa-solid fa-xmark"></i>
             </button>
 
@@ -1370,7 +1379,7 @@ Manage interview appointments, schedules and candidate progress.
 
             <div class="postpone-body">
 
-                <!-- NEW SCHEDULE -->
+                <!-- NEW INTERVIEW SCHEDULE -->
                 <div class="postpone-section">
 
                     <h4 class="postpone-section-title">
@@ -1382,31 +1391,48 @@ Manage interview appointments, schedules and candidate progress.
 
                         <div class="postpone-field">
                             <label for="newDate">
-                                New Interview Date <span class="required">*</span>
+                                New Interview Date
+                                <span class="required">*</span>
                             </label>
-                            <input type="date" id="newDate" name="new_date" required>
+
+                            <input type="date"
+                                   id="newDate"
+                                   name="new_date"
+                                   required>
                         </div>
 
                         <div class="postpone-field">
                             <label for="newTime">
-                                New Interview Time <span class="required">*</span>
+                                New Interview Time
+                                <span class="required">*</span>
                             </label>
-                            <input type="time" id="newTime" name="new_time" required>
+
+                            <input type="time"
+                                   id="newTime"
+                                   name="new_time"
+                                   required>
                         </div>
 
                         <div class="postpone-field full">
                             <label for="newInterviewer">
-                                New Interviewer <span class="required">*</span>
+                                New Interviewer
+                                <span class="required">*</span>
                             </label>
-                            <input type="text" id="newInterviewer"
-                                   name="new_interviewer" maxlength="150"
-                                   placeholder="Enter interviewer name" required>
+
+                            <input type="text"
+                                   id="newInterviewer"
+                                   name="new_interviewer"
+                                   maxlength="150"
+                                   placeholder="Enter interviewer name"
+                                   required>
                         </div>
 
                         <div class="postpone-field full">
                             <label for="postponeReason">
-                                Postpone Reason <span class="required">*</span>
+                                Postpone Reason
+                                <span class="required">*</span>
                             </label>
+
                             <textarea id="postponeReason"
                                       name="postpone_reason"
                                       rows="3"
@@ -1417,10 +1443,34 @@ Manage interview appointments, schedules and candidate progress.
                     </div>
                 </div>
 
+
+                <!-- MANUAL CONTACT NOTICE -->
+                <div class="postpone-email-note"
+                     id="manualContactNotice"
+                     hidden
+                     style="
+                        border-color:#fed7aa;
+                        background:#fff7ed;
+                        color:#c2410c;
+                     ">
+
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+
+                    <span>
+                        This candidate does not have an email address.
+                        Please contact the candidate manually to inform them
+                        about the updated interview schedule.
+                    </span>
+
+                </div>
+
+
                 <div class="postpone-divider"></div>
 
-                <!-- EMAIL PREVIEW -->
-                <div class="postpone-section">
+
+                <!-- EMAIL NOTIFICATION -->
+                <div class="postpone-section"
+                     id="postponeEmailSection">
 
                     <h4 class="postpone-section-title">
                         <i class="fa-solid fa-envelope"></i>
@@ -1428,59 +1478,77 @@ Manage interview appointments, schedules and candidate progress.
                     </h4>
 
                     <div class="postpone-email-note">
+
                         <i class="fa-solid fa-circle-info"></i>
+
                         <span>
                             Review and edit the email before sending.
                             The candidate will receive the updated interview schedule.
                             Meeting links are not included in this email.
                         </span>
+
                     </div>
 
                     <div class="postpone-form-grid">
 
                         <div class="postpone-field full">
                             <label for="emailTo">
-                                Email To <span class="required">*</span>
+                                Email To
+                                <span class="required">*</span>
                             </label>
-                            <input type="email" id="emailTo" name="email_to"
-                                   placeholder="candidate@example.com" required>
+
+                            <input type="email"
+                                   id="emailTo"
+                                   name="email_to"
+                                   placeholder="candidate@example.com"
+                                   required>
                         </div>
 
                         <div class="postpone-field full">
                             <label for="emailSubject">
-                                Email Subject <span class="required">*</span>
+                                Email Subject
+                                <span class="required">*</span>
                             </label>
-                            <input type="text" id="emailSubject"
+
+                            <input type="text"
+                                   id="emailSubject"
                                    name="email_subject"
-                                   placeholder="Interview Schedule Update" required>
+                                   placeholder="Interview Schedule Update"
+                                   required>
                         </div>
 
                         <div class="postpone-field full">
                             <label for="emailBody">
-                                Email Message <span class="required">*</span>
+                                Email Message
+                                <span class="required">*</span>
                             </label>
-                            <textarea
-                                id="emailBody"
-                                name="email_body"
-                                class="email-preview-textarea"
-                                rows="10"
-                                required
-                            ></textarea>
+
+                            <textarea id="emailBody"
+                                      name="email_body"
+                                      class="email-preview-textarea"
+                                      rows="10"
+                                      required></textarea>
                         </div>
 
                     </div>
+
                 </div>
 
             </div>
 
+
+            <!-- FOOTER -->
             <div class="postpone-footer">
 
-                <button type="button" class="postpone-cancel"
+                <button type="button"
+                        class="postpone-cancel"
                         id="cancelPostponeModal">
-                    <i class="fa-solid fa-xmark"></i> Close
+                    <i class="fa-solid fa-xmark"></i>
+                    Close
                 </button>
 
-                <button type="submit" class="postpone-submit"
+                <button type="submit"
+                        class="postpone-submit"
                         id="submitPostponeBtn">
                     <i class="fa-solid fa-paper-plane"></i>
                     Send Email &amp; Postpone
@@ -1489,12 +1557,17 @@ Manage interview appointments, schedules and candidate progress.
             </div>
 
         </form>
+
     </div>
 </div>
 
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+
+    // =========================================
+    // FILTER ELEMENTS
+    // =========================================
 
     const filterForm = document.getElementById("scheduleFilterForm");
     const branchSelect = document.getElementById("scheduleBranch");
@@ -1503,13 +1576,23 @@ document.addEventListener("DOMContentLoaded", function () {
     const toDate = document.getElementById("scheduleToDate");
     const tableSection = document.getElementById("scheduleTableSection");
 
+
+    // =========================================
     // SCROLL TO TABLE AFTER FILTERING
+    // =========================================
+
     if (tableSection) {
+
         const params = new URLSearchParams(window.location.search);
 
         const filterParams = [
-            "search", "stage", "branch_id", "department_id",
-            "from_date", "to_date", "status"
+            "search",
+            "stage",
+            "branch_id",
+            "department_id",
+            "from_date",
+            "to_date",
+            "status"
         ];
 
         const hasActiveFilter = filterParams.some(function (param) {
@@ -1517,72 +1600,134 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         if (hasActiveFilter) {
+
             setTimeout(function () {
+
                 tableSection.scrollIntoView({
                     behavior: "smooth",
                     block: "start"
                 });
+
             }, 300);
         }
     }
 
+
+    // =========================================
     // BRANCH CHANGE
+    // =========================================
+
     if (branchSelect && departmentSelect && filterForm) {
+
         branchSelect.addEventListener("change", function () {
+
             departmentSelect.value = "";
+
             filterForm.requestSubmit();
+
         });
     }
 
+
+    // =========================================
     // DATE FILTER VALIDATION
+    // =========================================
+
     if (fromDate && toDate) {
 
         fromDate.addEventListener("change", function () {
+
             if (this.value) {
                 toDate.min = this.value;
             } else {
                 toDate.removeAttribute("min");
             }
 
-            if (toDate.value && this.value && toDate.value < this.value) {
+            if (
+                toDate.value &&
+                this.value &&
+                toDate.value < this.value
+            ) {
                 toDate.value = "";
             }
+
         });
 
+
         toDate.addEventListener("change", function () {
+
             if (this.value) {
                 fromDate.max = this.value;
             } else {
                 fromDate.removeAttribute("max");
             }
 
-            if (fromDate.value && this.value && fromDate.value > this.value) {
+            if (
+                fromDate.value &&
+                this.value &&
+                fromDate.value > this.value
+            ) {
                 fromDate.value = "";
             }
+
         });
 
-        if (fromDate.value) toDate.min = fromDate.value;
-        if (toDate.value) fromDate.max = toDate.value;
+
+        if (fromDate.value) {
+            toDate.min = fromDate.value;
+        }
+
+        if (toDate.value) {
+            fromDate.max = toDate.value;
+        }
     }
+
 
     if (filterForm && fromDate && toDate) {
+
         filterForm.addEventListener("submit", function (event) {
-            if (fromDate.value && toDate.value && fromDate.value > toDate.value) {
+
+            if (
+                fromDate.value &&
+                toDate.value &&
+                fromDate.value > toDate.value
+            ) {
+
                 event.preventDefault();
-                alert("To Date must be later than or equal to From Date.");
+
+                alert(
+                    "To Date must be later than or equal to From Date."
+                );
+
                 toDate.focus();
             }
+
         });
     }
 
 
+    // =========================================
     // POSTPONE MODAL ELEMENTS
+    // =========================================
+
     const postponeModal = document.getElementById("postponeModal");
     const postponeForm = document.getElementById("postponeForm");
 
     const closePostponeBtn = document.getElementById("closePostponeModal");
     const cancelPostponeBtn = document.getElementById("cancelPostponeModal");
     const submitPostponeBtn = document.getElementById("submitPostponeBtn");
+
+    const postponeEmailSection = document.getElementById(
+        "postponeEmailSection"
+    );
+
+    const manualContactNotice = document.getElementById(
+        "manualContactNotice"
+    );
+
+    const postponeModalSubtitle = document.getElementById(
+        "postponeModalSubtitle"
+    );
 
     const newDate = document.getElementById("newDate");
     const newTime = document.getElementById("newTime");
@@ -1593,15 +1738,36 @@ document.addEventListener("DOMContentLoaded", function () {
     const emailSubject = document.getElementById("emailSubject");
     const emailBody = document.getElementById("emailBody");
 
+
     let activeInterviewData = null;
     let emailBodyEdited = false;
 
 
+    // =========================================
+    // CHECK CANDIDATE EMAIL
+    // =========================================
+
+    function hasCandidateEmail() {
+
+        return Boolean(
+            activeInterviewData &&
+            activeInterviewData.candidateEmail &&
+            activeInterviewData.candidateEmail.trim()
+        );
+
+    }
+
+
+    // =========================================
     // DATE / TIME HELPERS
+    // =========================================
+
     function formatDate(dateString) {
+
         if (!dateString) return "-";
 
         const parts = dateString.split("-");
+
         if (parts.length !== 3) return dateString;
 
         const date = new Date(
@@ -1615,39 +1781,70 @@ document.addEventListener("DOMContentLoaded", function () {
             month: "short",
             year: "numeric"
         });
+
     }
 
+
     function formatTime(timeString) {
+
         if (!timeString) return "-";
 
         const parts = timeString.split(":");
+
         if (parts.length < 2) return timeString;
 
         let hours = Number(parts[0]);
+
         const minutes = parts[1];
+
         const suffix = hours >= 12 ? "PM" : "AM";
 
         hours = hours % 12;
         hours = hours || 12;
 
-        return String(hours).padStart(2, "0") + ":" + minutes + " " + suffix;
+        return (
+            String(hours).padStart(2, "0") +
+            ":" +
+            minutes +
+            " " +
+            suffix
+        );
+
     }
+
 
     function safeText(value) {
-        return value && value.trim() ? value.trim() : "-";
+
+        return value && value.trim()
+            ? value.trim()
+            : "-";
+
     }
 
 
+    // =========================================
     // EMAIL BODY GENERATOR
+    // =========================================
+
     function buildEmailBody() {
 
         if (!activeInterviewData) return "";
 
-        const oldDate = formatDate(activeInterviewData.currentDate);
-        const oldTime = formatTime(activeInterviewData.currentTime);
+        const oldDate = formatDate(
+            activeInterviewData.currentDate
+        );
 
-        const updatedDate = formatDate(newDate.value);
-        const updatedTime = formatTime(newTime.value);
+        const oldTime = formatTime(
+            activeInterviewData.currentTime
+        );
+
+        const updatedDate = formatDate(
+            newDate.value
+        );
+
+        const updatedTime = formatTime(
+            newTime.value
+        );
 
         const oldInterviewer = safeText(
             activeInterviewData.currentInterviewer
@@ -1660,206 +1857,511 @@ document.addEventListener("DOMContentLoaded", function () {
         const reason = postponeReason.value.trim();
 
         return [
+
             "Dear " + activeInterviewData.candidateName + ",",
+
             "",
+
             "We would like to inform you that your interview schedule has been postponed.",
+
             "",
+
             "Previous Interview Schedule:",
+
             "Date: " + oldDate,
+
             "Time: " + oldTime,
+
             "Interviewer: " + oldInterviewer,
+
             "",
+
             "Updated Interview Schedule:",
+
             "Date: " + updatedDate,
+
             "Time: " + updatedTime,
+
             "Interviewer: " + updatedInterviewer,
+
             "",
+
             "Reason for Postponement:",
+
             reason || "The interview schedule has been changed.",
+
             "",
+
             "We apologize for any inconvenience caused and appreciate your understanding.",
+
             "",
+
             "Best regards,",
+
             "Recruitment Team"
+
         ].join("\n");
+
     }
 
 
-    // REFRESH EMAIL BODY WITHOUT OVERWRITING MANUAL EDITS
+    // =========================================
+    // REFRESH EMAIL BODY
+    // =========================================
+
     function refreshEmailBody() {
-        if (!emailBodyEdited && activeInterviewData) {
+
+        if (
+            hasCandidateEmail() &&
+            !emailBodyEdited
+        ) {
+
             emailBody.value = buildEmailBody();
+
             emailBody.scrollTop = 0;
         }
+
     }
 
 
+    // =========================================
     // OPEN POSTPONE MODAL
+    // =========================================
+
     document.querySelectorAll(".postpone-btn").forEach(function (button) {
 
         button.addEventListener("click", function () {
 
             activeInterviewData = {
+
                 interviewId: this.dataset.interviewId,
-                candidateName: this.dataset.candidateName || "Candidate",
-                candidateEmail: this.dataset.candidateEmail || "",
-                currentDate: this.dataset.currentDate || "",
-                currentTime: this.dataset.currentTime || "",
-                currentInterviewer: this.dataset.currentInterviewer || "",
-                stage: this.dataset.stage || "",
-                postponeUrl: this.dataset.postponeUrl || ""
+
+                candidateName:
+                    this.dataset.candidateName || "Candidate",
+
+                candidateEmail:
+                    this.dataset.candidateEmail || "",
+
+                currentDate:
+                    this.dataset.currentDate || "",
+
+                currentTime:
+                    this.dataset.currentTime || "",
+
+                currentInterviewer:
+                    this.dataset.currentInterviewer || "",
+
+                stage:
+                    this.dataset.stage || "",
+
+                postponeUrl:
+                    this.dataset.postponeUrl || ""
+
             };
+
 
             postponeForm.action = activeInterviewData.postponeUrl;
 
-            /*
-             * Reset form first (so no stale values remain),
-             * then fill the values that must be prefilled.
-             */
+
+            // Reset previous form values
             postponeForm.reset();
 
-            // Date/Time MUST be blank — user must pick new ones.
+
+            // New schedule fields
             newDate.value = "";
             newTime.value = "";
 
-            // Interviewer — prefill with the previous interviewer.
-            newInterviewer.value = activeInterviewData.currentInterviewer || "";
+            newInterviewer.value =
+                activeInterviewData.currentInterviewer || "";
 
-            emailTo.value = activeInterviewData.candidateEmail || "";
 
-            emailSubject.value =
-                "Interview Schedule Update - " +
-                activeInterviewData.candidateName;
+            const emailExists = hasCandidateEmail();
 
+
+            // =====================================
+            // SHOW / HIDE EMAIL SECTION
+            // =====================================
+
+            postponeEmailSection.hidden = !emailExists;
+
+
+            // =====================================
+            // SHOW / HIDE MANUAL CONTACT NOTICE
+            // =====================================
+
+            manualContactNotice.hidden = emailExists;
+
+
+            // =====================================
+            // EMAIL REQUIRED VALIDATION
+            // =====================================
+
+            emailTo.required = emailExists;
+            emailSubject.required = emailExists;
+            emailBody.required = emailExists;
+
+
+            // =====================================
+            // EMAIL VALUES
+            // =====================================
+
+            emailTo.value = emailExists
+                ? activeInterviewData.candidateEmail
+                : "";
+
+
+            emailSubject.value = emailExists
+                ? "Interview Schedule Update - " +
+                  activeInterviewData.candidateName
+                : "";
+
+
+            emailBody.value = "";
+
+
+            // Reset reason and email editing state
             postponeReason.value = "";
+
             emailBodyEdited = false;
 
-            // Build the initial preview.
-            emailBody.value = buildEmailBody();
-            emailBody.scrollTop = 0;
+
+            // =====================================
+            // MODAL SUBTITLE
+            // =====================================
+
+            postponeModalSubtitle.textContent = emailExists
+
+                ? "Update the interview schedule and send an email notification."
+
+                : "Update the interview schedule and contact the candidate manually.";
+
+
+            // =====================================
+            // SUBMIT BUTTON TEXT
+            // =====================================
+
+            submitPostponeBtn.innerHTML = emailExists
+
+                ? '<i class="fa-solid fa-paper-plane"></i> Send Email &amp; Postpone'
+
+                : '<i class="fa-solid fa-calendar-check"></i> Update Schedule';
+
+
+            // =====================================
+            // BUILD EMAIL PREVIEW ONLY IF EMAIL EXISTS
+            // =====================================
+
+            if (emailExists) {
+
+                emailBody.value = buildEmailBody();
+
+                emailBody.scrollTop = 0;
+            }
+
+
+            // =====================================
+            // SHOW MODAL
+            // =====================================
 
             postponeModal.classList.add("show");
-            postponeModal.setAttribute("aria-hidden", "false");
+
+            postponeModal.setAttribute(
+                "aria-hidden",
+                "false"
+            );
+
             document.body.style.overflow = "hidden";
 
+
             setTimeout(function () {
+
                 newDate.focus();
+
             }, 100);
+
         });
+
     });
 
 
-    // UPDATE EMAIL BODY WHEN SCHEDULE OR REASON CHANGES
-    [newDate, newTime, newInterviewer, postponeReason].forEach(function (element) {
-        element.addEventListener("input", refreshEmailBody);
-        element.addEventListener("change", refreshEmailBody);
+    // =========================================
+    // UPDATE EMAIL BODY WHEN SCHEDULE CHANGES
+    // =========================================
+
+    [
+        newDate,
+        newTime,
+        newInterviewer,
+        postponeReason
+    ].forEach(function (element) {
+
+        element.addEventListener(
+            "input",
+            refreshEmailBody
+        );
+
+        element.addEventListener(
+            "change",
+            refreshEmailBody
+        );
+
     });
 
 
+    // =========================================
     // TRACK MANUAL EMAIL BODY EDITING
+    // =========================================
+
     emailBody.addEventListener("input", function () {
+
         emailBodyEdited = true;
+
     });
 
 
+    // =========================================
     // CLOSE MODAL
+    // =========================================
+
     function closePostponeModal() {
 
         postponeModal.classList.remove("show");
-        postponeModal.setAttribute("aria-hidden", "true");
+
+        postponeModal.setAttribute(
+            "aria-hidden",
+            "true"
+        );
 
         document.body.style.overflow = "";
 
+
         activeInterviewData = null;
+
         emailBodyEdited = false;
 
+
         postponeForm.reset();
+
+
+        // Reset section visibility
+        postponeEmailSection.hidden = false;
+
+        manualContactNotice.hidden = true;
+
+
+        // Reset required validation
+        emailTo.required = true;
+        emailSubject.required = true;
+        emailBody.required = true;
+
+
+        // Reset subtitle
+        postponeModalSubtitle.textContent =
+            "Update the interview schedule and send an email notification.";
+
+
+        // Reset form action
         postponeForm.action = "";
 
-        // Explicitly clear fields so the next open starts clean.
+
+        // Clear fields
         newDate.value = "";
         newTime.value = "";
         newInterviewer.value = "";
         postponeReason.value = "";
+
         emailTo.value = "";
         emailSubject.value = "";
         emailBody.value = "";
 
+
+        // Reset submit button
         submitPostponeBtn.disabled = false;
+
         submitPostponeBtn.innerHTML =
             '<i class="fa-solid fa-paper-plane"></i> Send Email &amp; Postpone';
+
     }
+
 
     if (closePostponeBtn) {
-        closePostponeBtn.addEventListener("click", closePostponeModal);
+
+        closePostponeBtn.addEventListener(
+            "click",
+            closePostponeModal
+        );
+
     }
+
 
     if (cancelPostponeBtn) {
-        cancelPostponeBtn.addEventListener("click", closePostponeModal);
+
+        cancelPostponeBtn.addEventListener(
+            "click",
+            closePostponeModal
+        );
+
     }
 
+
     postponeModal.addEventListener("click", function (event) {
+
         if (event.target === postponeModal) {
+
             closePostponeModal();
+
         }
+
     });
 
+
     document.addEventListener("keydown", function (event) {
+
         if (
             event.key === "Escape" &&
             postponeModal.classList.contains("show")
         ) {
+
             closePostponeModal();
+
         }
+
     });
 
 
+    // =========================================
     // POSTPONE FORM VALIDATION
+    // =========================================
+
     postponeForm.addEventListener("submit", function (event) {
 
-        if (!activeInterviewData || !postponeForm.action) {
-            event.preventDefault();
-            alert("Unable to identify the selected interview.");
-            return;
-        }
-
         if (
-            !newDate.value ||
-            !newTime.value ||
-            !newInterviewer.value.trim() ||
-            !postponeReason.value.trim() ||
-            !emailTo.value.trim() ||
-            !emailSubject.value.trim() ||
-            !emailBody.value.trim()
+            !activeInterviewData ||
+            !postponeForm.action
         ) {
+
             event.preventDefault();
-            alert("Please complete all required fields before submitting.");
+
+            alert(
+                "Unable to identify the selected interview."
+            );
+
             return;
         }
 
-        // Validate selected date/time using Myanmar UTC+06:30.
-        const selectedDateTime = new Date(
-            newDate.value + "T" + newTime.value + ":00+06:30"
+
+        const emailExists = hasCandidateEmail();
+
+
+        // =====================================
+        // CHECK SCHEDULE FIELDS
+        // =====================================
+
+        const missingScheduleFields =
+
+            !newDate.value ||
+
+            !newTime.value ||
+
+            !newInterviewer.value.trim() ||
+
+            !postponeReason.value.trim();
+
+
+        // =====================================
+        // CHECK EMAIL FIELDS ONLY IF EMAIL EXISTS
+        // =====================================
+
+        const missingEmailFields = emailExists && (
+
+            !emailTo.value.trim() ||
+
+            !emailSubject.value.trim() ||
+
+            !emailBody.value.trim()
+
         );
 
+
+        if (
+            missingScheduleFields ||
+            missingEmailFields
+        ) {
+
+            event.preventDefault();
+
+            alert(
+                "Please complete all required fields before submitting."
+            );
+
+            return;
+        }
+
+
+        // =====================================
+        // VALIDATE EMAIL FORMAT
+        // =====================================
+
+        if (
+            emailExists &&
+            !emailTo.checkValidity()
+        ) {
+
+            event.preventDefault();
+
+            emailTo.reportValidity();
+
+            return;
+        }
+
+
+        // =====================================
+        // VALIDATE FUTURE DATE/TIME
+        // MYANMAR UTC+06:30
+        // =====================================
+
+        const selectedDateTime = new Date(
+
+            newDate.value +
+            "T" +
+            newTime.value +
+            ":00+06:30"
+
+        );
+
+
         const now = new Date();
+
 
         if (
             Number.isNaN(selectedDateTime.getTime()) ||
             selectedDateTime <= now
         ) {
+
             event.preventDefault();
-            alert("New interview date and time must be in the future.");
+
+            alert(
+                "New interview date and time must be in the future."
+            );
+
             newDate.focus();
+
             return;
         }
 
-        // No confirmation popup.
-        // Immediately show loading spinner and submit.
+
+        // =====================================
+        // SUBMIT LOADING BUTTON
+        // =====================================
+
         submitPostponeBtn.disabled = true;
 
-        submitPostponeBtn.innerHTML =
-            '<i class="fa-solid fa-spinner fa-spin"></i> Sending Email...';
+
+        submitPostponeBtn.innerHTML = emailExists
+
+            ? '<i class="fa-solid fa-spinner fa-spin"></i> Sending Email...'
+
+            : '<i class="fa-solid fa-spinner fa-spin"></i> Updating Schedule...';
 
     });
 

@@ -4083,74 +4083,101 @@ def interview_schedules():
 @login_required
 def postpone_interview(interview_id):
 
-    from flask import request, session, flash, redirect, url_for
+    from flask import request, session, flash, redirect, url_for, current_app
     from datetime import datetime
     from zoneinfo import ZoneInfo
     from werkzeug.exceptions import HTTPException
 
     conn = get_connection()
 
+    # -----------------------------------------
+    # HELPER: PRESERVE FILTERS AND PAGINATION
+    # -----------------------------------------
+
+    def redirect_to_schedules():
+
+        return redirect(url_for(
+            "candidate.interview_schedules",
+            stage=request.form.get("stage") or None,
+            search=request.form.get("search") or None,
+            branch_id=request.form.get("branch_id") or None,
+            department_id=request.form.get("department_id") or None,
+            from_date=request.form.get("from_date") or None,
+            to_date=request.form.get("to_date") or None,
+            status=request.form.get("status_filter") or None,
+            page=request.form.get("page") or 1
+        ))
+
     try:
+
         # -----------------------------------------
         # 1. FORM DATA
         # -----------------------------------------
 
-        new_date_raw = (request.form.get("new_date") or "").strip()
-        new_time_raw = (request.form.get("new_time") or "").strip()
-        new_interviewer = (request.form.get("new_interviewer") or "").strip()
+        new_date_raw = (
+            request.form.get("new_date") or ""
+        ).strip()
 
-        recipient = (request.form.get("email_to") or "").strip()
-        subject = (request.form.get("email_subject") or "").strip()
-        body = (request.form.get("email_body") or "").strip()
-        reason = (request.form.get("postpone_reason") or "").strip()
+        new_time_raw = (
+            request.form.get("new_time") or ""
+        ).strip()
+
+        new_interviewer = (
+            request.form.get("new_interviewer") or ""
+        ).strip()
+
+        recipient = (
+            request.form.get("email_to") or ""
+        ).strip()
+
+        subject = (
+            request.form.get("email_subject") or ""
+        ).strip()
+
+        body = (
+            request.form.get("email_body") or ""
+        ).strip()
+
+        reason = (
+            request.form.get("postpone_reason") or ""
+        ).strip()
+
+
+        # -----------------------------------------
+        # 2. REQUIRED SCHEDULE VALIDATION
+        # -----------------------------------------
 
         if not all([
             new_date_raw,
             new_time_raw,
             new_interviewer,
-            recipient,
-            subject,
-            body,
             reason
         ]):
+
             flash(
                 "Please complete all required postpone fields.",
                 "danger"
             )
-            return redirect(url_for(
-                "candidate.interview_schedules",
-                stage=request.form.get("stage") or None,
-                search=request.form.get("search") or None,
-                branch_id=request.form.get("branch_id") or None,
-                department_id=request.form.get("department_id") or None,
-                from_date=request.form.get("from_date") or None,
-                to_date=request.form.get("to_date") or None,
-                status=request.form.get("status_filter") or None,
-                page=request.form.get("page") or 1
-            ))
+
+            return redirect_to_schedules()
+
 
         if len(new_interviewer) > 150:
+
             flash(
                 "Interviewer name must not exceed 150 characters.",
                 "danger"
             )
-            return redirect(url_for(
-                "candidate.interview_schedules",
-                stage=request.form.get("stage") or None,
-                search=request.form.get("search") or None,
-                branch_id=request.form.get("branch_id") or None,
-                department_id=request.form.get("department_id") or None,
-                from_date=request.form.get("from_date") or None,
-                to_date=request.form.get("to_date") or None,
-                status=request.form.get("status_filter") or None,
-                page=request.form.get("page") or 1
-            ))
+
+            return redirect_to_schedules()
+
 
         # -----------------------------------------
-        # 2. VALIDATE DATE AND TIME
+        # 3. VALIDATE DATE AND TIME
         # -----------------------------------------
 
         try:
+
             new_date = datetime.strptime(
                 new_date_raw,
                 "%Y-%m-%d"
@@ -4162,21 +4189,14 @@ def postpone_interview(interview_id):
             ).time()
 
         except ValueError:
+
             flash(
                 "Invalid interview date or time.",
                 "danger"
             )
-            return redirect(url_for(
-                "candidate.interview_schedules",
-                stage=request.form.get("stage") or None,
-                search=request.form.get("search") or None,
-                branch_id=request.form.get("branch_id") or None,
-                department_id=request.form.get("department_id") or None,
-                from_date=request.form.get("from_date") or None,
-                to_date=request.form.get("to_date") or None,
-                status=request.form.get("status_filter") or None,
-                page=request.form.get("page") or 1
-            ))
+
+            return redirect_to_schedules()
+
 
         yangon_tz = ZoneInfo("Asia/Yangon")
 
@@ -4185,37 +4205,34 @@ def postpone_interview(interview_id):
             new_time
         ).replace(tzinfo=yangon_tz)
 
+
         if new_datetime <= datetime.now(yangon_tz):
+
             flash(
                 "New interview date and time must be in the future.",
                 "danger"
             )
-            return redirect(url_for(
-                "candidate.interview_schedules",
-                stage=request.form.get("stage") or None,
-                search=request.form.get("search") or None,
-                branch_id=request.form.get("branch_id") or None,
-                department_id=request.form.get("department_id") or None,
-                from_date=request.form.get("from_date") or None,
-                to_date=request.form.get("to_date") or None,
-                status=request.form.get("status_filter") or None,
-                page=request.form.get("page") or 1
-            ))
+
+            return redirect_to_schedules()
+
 
         # -----------------------------------------
-        # 3. USER INFORMATION
+        # 4. USER INFORMATION
         # -----------------------------------------
 
         user_role = session.get("role")
+
         user_id = session.get("user_id")
+
         session_department_id = session.get("department_id")
 
         is_super_admin = user_role == "super_admin"
 
+
         with conn.cursor() as cur:
 
             # -------------------------------------
-            # 4. CHECK ACCESS AND LOCK INTERVIEW
+            # 5. CHECK ACCESS AND LOCK INTERVIEW
             # -------------------------------------
 
             cur.execute("""
@@ -4228,6 +4245,7 @@ def postpone_interview(interview_id):
                     ci.interviewer,
                     ci.status,
                     ci.postpone,
+
                     c.name AS candidate_name,
                     c.email AS candidate_email,
                     c.department_id
@@ -4244,9 +4262,12 @@ def postpone_interview(interview_id):
                 FOR UPDATE OF ci
             """, (interview_id,))
 
+
             rows = rows_as_dicts(cur)
 
+
             if not rows:
+
                 conn.rollback()
 
                 flash(
@@ -4254,27 +4275,20 @@ def postpone_interview(interview_id):
                     "danger"
                 )
 
-                return redirect(url_for(
-                    "candidate.interview_schedules",
-                    stage=request.form.get("stage") or None,
-                    search=request.form.get("search") or None,
-                    branch_id=request.form.get("branch_id") or None,
-                    department_id=request.form.get("department_id") or None,
-                    from_date=request.form.get("from_date") or None,
-                    to_date=request.form.get("to_date") or None,
-                    status=request.form.get("status_filter") or None,
-                    page=request.form.get("page") or 1
-                ))
+                return redirect_to_schedules()
+
 
             interview = rows[0]
 
+
             # -------------------------------------
-            # PREVENT POSTPONING COMPLETED/CANCELLED
+            # 6. PREVENT POSTPONING COMPLETED/CANCELLED
             # -------------------------------------
 
             current_status = (
                 interview.get("status") or ""
             ).strip().lower()
+
 
             if current_status != "scheduled":
 
@@ -4286,19 +4300,11 @@ def postpone_interview(interview_id):
                     "warning"
                 )
 
-                return redirect(url_for(
-                    "candidate.interview_schedules",
-                    stage=request.form.get("stage") or None,
-                    search=request.form.get("search") or None,
-                    branch_id=request.form.get("branch_id") or None,
-                    department_id=request.form.get("department_id") or None,
-                    from_date=request.form.get("from_date") or None,
-                    to_date=request.form.get("to_date") or None,
-                    status=request.form.get("status_filter") or None,
-                    page=request.form.get("page") or 1
-                )) 
+                return redirect_to_schedules()
+
+
             # -------------------------------------
-            # 5. DEPARTMENT PERMISSION
+            # 7. DEPARTMENT PERMISSION
             # -------------------------------------
 
             if not is_super_admin:
@@ -4309,7 +4315,9 @@ def postpone_interview(interview_id):
                     user_id
                 )
 
+
                 available_department_ids = []
+
 
                 for department in available_departments:
 
@@ -4328,19 +4336,28 @@ def postpone_interview(interview_id):
 
                         department_id = department
 
+
                     try:
+
                         available_department_ids.append(
                             int(department_id)
                         )
+
                     except (TypeError, ValueError):
+
                         continue
 
+
                 try:
+
                     candidate_department_id = int(
                         interview["department_id"]
                     )
+
                 except (TypeError, ValueError):
+
                     candidate_department_id = None
+
 
                 if candidate_department_id not in available_department_ids:
 
@@ -4351,108 +4368,133 @@ def postpone_interview(interview_id):
                         "danger"
                     )
 
-                    return redirect(url_for(
-                        "candidate.interview_schedules",
-                        stage=request.form.get("stage") or None,
-                        search=request.form.get("search") or None,
-                        branch_id=request.form.get("branch_id") or None,
-                        department_id=request.form.get("department_id") or None,
-                        from_date=request.form.get("from_date") or None,
-                        to_date=request.form.get("to_date") or None,
-                        status=request.form.get("status_filter") or None,
-                        page=request.form.get("page") or 1
-                    ))
+                    return redirect_to_schedules()
+
 
             # -------------------------------------
-            # 6. VALIDATE CANDIDATE EMAIL
+            # 8. CHECK CANDIDATE EMAIL
             # -------------------------------------
 
-            if not interview.get("candidate_email"):
+            candidate_email = (
+                interview.get("candidate_email") or ""
+            ).strip()
 
-                conn.rollback()
 
-                flash(
-                    "Candidate email address is not available.",
-                    "danger"
+            has_candidate_email = bool(candidate_email)
+
+
+            # -------------------------------------
+            # 9. SEND EMAIL ONLY IF EMAIL EXISTS
+            # -------------------------------------
+
+            if has_candidate_email:
+
+                # Email fields are required only
+                # when candidate has an email address.
+
+                if not all([
+                    recipient,
+                    subject,
+                    body
+                ]):
+
+                    conn.rollback()
+
+                    flash(
+                        "Please complete all email notification fields.",
+                        "danger"
+                    )
+
+                    return redirect_to_schedules()
+
+
+                # Send notification email
+                _send_candidate_decision_email(
+                    recipient,
+                    subject,
+                    body
                 )
 
-                return redirect(url_for(
-                    "candidate.interview_schedules",
-                    stage=request.form.get("stage") or None,
-                    search=request.form.get("search") or None,
-                    branch_id=request.form.get("branch_id") or None,
-                    department_id=request.form.get("department_id") or None,
-                    from_date=request.form.get("from_date") or None,
-                    to_date=request.form.get("to_date") or None,
-                    status=request.form.get("status_filter") or None,
-                    page=request.form.get("page") or 1
-                ))
+
+            # If candidate has no email:
+            # Skip email sending completely.
+            # Continue with schedule update.
+
 
             # -------------------------------------
-            # 7. SEND POSTPONE EMAIL FIRST
-            # -------------------------------------
-
-            # Email To, Subject and Body are editable.
-            # Meeting link is intentionally excluded.
-            #
-            # If email sending fails, database will
-            # not be updated.
-
-            _send_candidate_decision_email(
-                recipient,
-                subject,
-                body
-            )
-
-            # -------------------------------------
-            # 8. UPDATE INTERVIEW SCHEDULE
+            # 10. UPDATE INTERVIEW SCHEDULE
             # -------------------------------------
 
             cur.execute("""
-            UPDATE candidate_interviews
-            SET
-                interview_date = %s,
-                interview_time = %s,
-                interviewer = %s,
+                UPDATE candidate_interviews
 
-                postpone = TRUE,
-                postpone_reason = %s,
+                SET
+                    interview_date = %s,
+                    interview_time = %s,
+                    interviewer = %s,
 
-                reminder_sent_at = NULL,
-                overdue_reminder_sent_at = NULL,
+                    postpone = TRUE,
+                    postpone_reason = %s,
 
-                updated_at = CURRENT_TIMESTAMP
+                    reminder_sent_at = NULL,
+                    overdue_reminder_sent_at = NULL,
 
-            WHERE
-                id = %s
-                AND status = 'scheduled'
-        """, (
-            new_date,
-            new_time,
-            new_interviewer,
-            reason,
-            interview_id
-        ))
+                    updated_at = CURRENT_TIMESTAMP
 
-        if cur.rowcount != 1:
-            raise Exception(
-                "Interview is no longer scheduled or update failed."
-            )
+                WHERE
+                    id = %s
+                    AND status = 'scheduled'
+
+            """, (
+                new_date,
+                new_time,
+                new_interviewer,
+                reason,
+                interview_id
+            ))
+
+
+            if cur.rowcount != 1:
+
+                raise Exception(
+                    "Interview is no longer scheduled or update failed."
+                )
+
 
         # -----------------------------------------
-        # 9. COMMIT DATABASE
+        # 11. COMMIT DATABASE
         # -----------------------------------------
 
         conn.commit()
 
-        flash(
-            "Postpone email sent successfully and interview schedule updated.",
-            "success"
-        )
+
+        # -----------------------------------------
+        # 12. SUCCESS MESSAGE
+        # -----------------------------------------
+
+        if has_candidate_email:
+
+            flash(
+                "Postpone email sent successfully and interview schedule updated.",
+                "success"
+            )
+
+        else:
+
+            flash(
+                "Interview schedule updated successfully. "
+                "No email was sent because the candidate has no email address. "
+                "Please contact the candidate manually.",
+                "success"
+            )
+
 
     except HTTPException:
+
         conn.rollback()
+
         raise
+
 
     except Exception:
 
@@ -4468,25 +4510,17 @@ def postpone_interview(interview_id):
             "danger"
         )
 
+
     finally:
+
         conn.close()
 
+
     # -----------------------------------------
-    # 10. PRESERVE FILTERS AND PAGINATION
+    # 13. PRESERVE FILTERS AND PAGINATION
     # -----------------------------------------
 
-    return redirect(url_for(
-        "candidate.interview_schedules",
-        stage=request.form.get("stage") or None,
-        search=request.form.get("search") or None,
-        branch_id=request.form.get("branch_id") or None,
-        department_id=request.form.get("department_id") or None,
-        from_date=request.form.get("from_date") or None,
-        to_date=request.form.get("to_date") or None,
-        status=request.form.get("status_filter") or None,
-        page=request.form.get("page") or 1
-    ))
-
+    return redirect_to_schedules()
 
 
 @candidate_bp.route(
