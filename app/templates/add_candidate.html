@@ -1439,7 +1439,7 @@
                                                 type="text"
                                                 maxlength="50"
                                                 placeholder="Enter NRC number"
-                                                value="{{ auto_form_data.get('nrc', '') if auto_form_data else '' }}" required
+                                                value="{{ auto_form_data.get('nrc', '') if auto_form_data else '' }}" 
                                             >
                                         </div>
                                     </div>
@@ -4154,12 +4154,15 @@
 
     })();
     document.addEventListener("DOMContentLoaded", function () {
-    const nrcInput = document.getElementById("auto_nrc");
+    const nrcInputs = [
+        document.getElementById("auto_nrc"),
+        document.getElementById("manual_nrc")
+    ].filter(Boolean);
     const nrcError = document.getElementById("nrc_error");
 
-    if (!nrcInput) return;
+    if (!nrcInputs.length) return;
 
-    function validateNRC() {
+    function validateNRC(nrcInput) {
         const value = nrcInput.value.trim();
 
         const pattern = /^.+\((?:N|နိုင်)\)[0-9]{6}$/i;
@@ -4177,8 +4180,9 @@
         return isValid;
     }
 
-    nrcInput.addEventListener("input", function () {
-        const match = this.value.match(/^(.*?\((?:N|နိုင်)\))(.*)$/i);
+    nrcInputs.forEach(function (nrcInput) {
+        nrcInput.addEventListener("input", function () {
+            const match = this.value.match(/^(.*?\((?:N|နိုင်)\))(.*)$/i);
 
         if (match) {
             const prefix = match[1];
@@ -4186,19 +4190,30 @@
             this.value = prefix + numbers;
         }
 
-        validateNRC();
+            validateNRC(nrcInput);
+        });
     });
 
-    nrcInput.addEventListener("blur", validateNRC);
+    nrcInputs.forEach(function (nrcInput) {
+        nrcInput.addEventListener("blur", function () {
+            validateNRC(nrcInput);
+        });
+    });
 
-    const form = nrcInput.closest("form");
+    const form = nrcInputs[0].closest("form");
 
     if (form) {
         form.addEventListener("submit", function (e) {
-            if (!validateNRC()) {
+            let isValid = true;
+            nrcInputs.forEach(function (nrcInput) {
+                if (!validateNRC(nrcInput)) {
+                    isValid = false;
+                }
+            });
+            if (!isValid) {
                 e.preventDefault();
-                nrcInput.reportValidity();
-                nrcInput.focus();
+                nrcInputs[0].reportValidity();
+                nrcInputs[0].focus();
             }
         });
     }
