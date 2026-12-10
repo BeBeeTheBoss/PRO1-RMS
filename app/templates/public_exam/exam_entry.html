@@ -65,7 +65,7 @@ body{
 
         <p>
             <strong>Scheduled Interview:</strong>
-            {{ interview_start_at }}
+            {{ interview_start_at.strftime('%Y-%m-%d %I:%M %p') if interview_start_at else '' }}
         </p>
     </div>
 

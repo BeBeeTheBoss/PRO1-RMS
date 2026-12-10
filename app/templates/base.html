@@ -2780,6 +2780,35 @@
                         </span>
                     </div>
 
+                    <!-- CURRENT PASSWORD -->
+                    <div class="password-field-group">
+
+                        <label for="currentPassword">
+                            Current Password
+                        </label>
+
+                        <div class="password-input-wrap">
+
+                            <input type="password"
+                                id="currentPassword"
+                                name="current_password"
+                                placeholder="Enter your current password"
+                                maxlength="128"
+                                autocomplete="current-password"
+                                required>
+
+                            <button type="button"
+                                class="password-visibility"
+                                data-password-target="currentPassword"
+                                aria-label="Show password">
+
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+
+                        </div>
+
+                    </div>
+
                     <div class="password-field-group">
 
                         <label for="newPassword">
@@ -3707,378 +3736,521 @@
 
     </script>
 
+
     <script>
-    (function () {
-        "use strict";
+        (function () {
+            "use strict";
 
-        const menuWrap = document.getElementById("profileMenuWrap");
-        const menuToggle = document.getElementById("profileMenuToggle");
-        const dropdown = document.getElementById("profileDropdown");
+            const menuWrap = document.getElementById("profileMenuWrap");
+            const menuToggle = document.getElementById("profileMenuToggle");
+            const dropdown = document.getElementById("profileDropdown");
 
-        const profileOverlay = document.getElementById("profileModalOverlay");
-        const passwordOverlay = document.getElementById("passwordModalOverlay");
+            const profileOverlay = document.getElementById("profileModalOverlay");
+            const passwordOverlay = document.getElementById("passwordModalOverlay");
 
-        const profileDetails = document.getElementById("profileDetails");
+            const profileDetails = document.getElementById("profileDetails");
 
-        const passwordForm = document.getElementById("changePasswordForm");
-        const passwordMessage = document.getElementById("passwordFormMessage");
-        const passwordMatchMessage = document.getElementById("passwordMatchMessage");
+            const passwordForm = document.getElementById("changePasswordForm");
+            const passwordMessage = document.getElementById("passwordFormMessage");
+            const passwordMatchMessage = document.getElementById("passwordMatchMessage");
 
-        const newPassword = document.getElementById("newPassword");
-        const renewPassword = document.getElementById("renewPassword");
-        const passwordSubmit = document.getElementById("changePasswordSubmit");
+            const currentPassword = document.getElementById("currentPassword");
+            const newPassword = document.getElementById("newPassword");
+            const renewPassword = document.getElementById("renewPassword");
+            const passwordSubmit = document.getElementById("changePasswordSubmit");
 
-        if (
-            !menuWrap || !menuToggle || !dropdown ||
-            !profileOverlay || !passwordOverlay ||
-            !profileDetails || !passwordForm
-        ) {
-            return;
-        }
+            if (
+                !menuWrap || !menuToggle || !dropdown ||
+                !profileOverlay || !passwordOverlay ||
+                !profileDetails || !passwordForm ||
+                !passwordMessage || !passwordMatchMessage ||
+                !currentPassword || !newPassword ||
+                !renewPassword || !passwordSubmit
+            ) {
+                return;
+            }
 
-        const routeConfig = document.getElementById("app-route-config");
+            const routeConfig = document.getElementById("app-route-config");
 
-        if (!routeConfig) {
-            console.error("App route configuration not found.");
-            return;
-        }
+            if (!routeConfig) {
+                console.error("App route configuration not found.");
+                return;
+            }
 
-        const profileUrl =
-            routeConfig.dataset.profileUrl;
+            const profileUrl = routeConfig.dataset.profileUrl;
+            const changePasswordUrl = routeConfig.dataset.changePasswordUrl;
 
-        const changePasswordUrl =
-            routeConfig.dataset.changePasswordUrl;
+            function escapeHtml(value) {
+                return String(value ?? "").replace(/[&<>"']/g, function (character) {
+                    const entities = {
+                        "&": "&amp;",
+                        "<": "&lt;",
+                        ">": "&gt;",
+                        '"': "&quot;",
+                        "'": "&#39;"
+                    };
 
-        function escapeHtml(value) {
-            return String(value ?? "").replace(/[&<>"']/g, function (character) {
-                const entities = {
-                    "&": "&amp;",
-                    "<": "&lt;",
-                    ">": "&gt;",
-                    '"': "&quot;",
-                    "'": "&#39;"
-                };
+                    return entities[character];
+                });
+            }
 
-                return entities[character];
+            function closeDropdown() {
+                dropdown.hidden = true;
+                menuToggle.setAttribute("aria-expanded", "false");
+            }
+
+            function openDropdown() {
+                dropdown.hidden = false;
+                menuToggle.setAttribute("aria-expanded", "true");
+            }
+
+            function closeAccountModals() {
+                profileOverlay.hidden = true;
+                passwordOverlay.hidden = true;
+                document.body.style.overflow = "";
+            }
+
+            function openAccountModal(overlay) {
+                closeDropdown();
+                closeAccountModals();
+
+                overlay.hidden = false;
+                document.body.style.overflow = "hidden";
+
+                const closeButton = overlay.querySelector(
+                    "[data-close-account-modal]"
+                );
+
+                if (closeButton) {
+                    closeButton.focus();
+                }
+            }
+
+            // PROFILE DROPDOWN
+            menuToggle.addEventListener("click", function (event) {
+                event.stopPropagation();
+
+                if (dropdown.hidden) {
+                    openDropdown();
+                } else {
+                    closeDropdown();
+                }
             });
-        }
 
-        function closeDropdown() {
-            dropdown.hidden = true;
-            menuToggle.setAttribute("aria-expanded", "false");
-        }
+            document.addEventListener("click", function (event) {
+                if (!menuWrap.contains(event.target)) {
+                    closeDropdown();
+                }
+            });
 
-        function openDropdown() {
-            dropdown.hidden = false;
-            menuToggle.setAttribute("aria-expanded", "true");
-        }
+            // OPEN PROFILE MODAL
+            document.getElementById("openProfileModal").addEventListener(
+                "click",
+                async function () {
 
-        function closeAccountModals() {
-            profileOverlay.hidden = true;
-            passwordOverlay.hidden = true;
-            document.body.style.overflow = "";
-        }
+                    openAccountModal(profileOverlay);
 
-        function openAccountModal(overlay) {
-            closeDropdown();
-            closeAccountModals();
+                    profileDetails.innerHTML = `
+                        <div class="account-loading">
+                            <i class="fa-solid fa-spinner fa-spin"></i>
+                            Loading profile...
+                        </div>
+                    `;
 
-            overlay.hidden = false;
-            document.body.style.overflow = "hidden";
+                    try {
+                        const response = await fetch(profileUrl, {
+                            method: "GET",
+                            headers: {
+                                "Accept": "application/json"
+                            },
+                            credentials: "same-origin",
+                            cache: "no-store"
+                        });
 
-            const closeButton = overlay.querySelector("[data-close-account-modal]");
+                        const data = await response.json();
 
-            if (closeButton) {
-                closeButton.focus();
-            }
-        }
+                        if (!response.ok || !data.success) {
+                            throw new Error(
+                                data.message || "Unable to load profile."
+                            );
+                        }
 
-        menuToggle.addEventListener("click", function (event) {
-            event.stopPropagation();
+                        const user = data.profile;
 
-            if (dropdown.hidden) {
-                openDropdown();
-            } else {
-                closeDropdown();
-            }
-        });
+                        profileDetails.innerHTML = `
+                            <div class="profile-cover">
 
-        document.addEventListener("click", function (event) {
-            if (!menuWrap.contains(event.target)) {
-                closeDropdown();
-            }
-        });
+                                <div class="profile-cover-avatar">
+                                    <i class="fa-solid fa-user"></i>
+                                </div>
 
-        document.getElementById("openProfileModal").addEventListener("click", async function () {
-            openAccountModal(profileOverlay);
+                                <div class="profile-cover-info">
+                                    <h3>${escapeHtml(user.name)}</h3>
+                                    <p>${escapeHtml(user.role)}</p>
+                                </div>
 
-            profileDetails.innerHTML = `
-                <div class="account-loading">
-                    <i class="fa-solid fa-spinner fa-spin"></i>
-                    Loading profile...
-                </div>
-            `;
+                            </div>
 
-            try {
-                const response = await fetch(profileUrl, {
-                    method: "GET",
-                    headers: { "Accept": "application/json" },
-                    credentials: "same-origin",
-                    cache: "no-store"
+                            <div class="profile-detail-grid">
+
+                                <div class="profile-detail-card">
+                                    <span class="profile-detail-label">
+                                        Employee Code
+                                    </span>
+
+                                    <span class="profile-detail-value">
+                                        ${escapeHtml(user.employee_code)}
+                                    </span>
+                                </div>
+
+                                <div class="profile-detail-card">
+                                    <span class="profile-detail-label">
+                                        Role
+                                    </span>
+
+                                    <span class="profile-detail-value">
+                                        ${escapeHtml(user.role)}
+                                    </span>
+                                </div>
+
+                                <div class="profile-detail-card full">
+
+                                    <span class="profile-detail-label">
+                                        ${
+                                            String(user.role || "").toLowerCase() === "super_admin"
+                                                ? "Access Permission"
+                                                : "Assigned Departments"
+                                        }
+                                    </span>
+
+                                    <span class="profile-detail-value">
+                                        ${
+                                            String(user.role || "").toLowerCase() === "super_admin"
+                                                ? '<span class="profile-status">All Access</span>'
+                                                : (
+                                                    Array.isArray(user.departments) &&
+                                                    user.departments.length > 0
+                                                        ? user.departments
+                                                            .map(function (department) {
+                                                                return escapeHtml(department);
+                                                            })
+                                                            .join(", ")
+                                                        : "Not assigned"
+                                                )
+                                        }
+                                    </span>
+
+                                </div>
+
+                                <div class="profile-detail-card full">
+
+                                    <span class="profile-detail-label">
+                                        Account Status
+                                    </span>
+
+                                    <span class="profile-detail-value profile-status">
+                                        ${escapeHtml(user.status)}
+                                    </span>
+
+                                </div>
+
+                            </div>
+                        `;
+
+                    } catch (error) {
+
+                        console.error("Profile loading error:", error);
+
+                        profileDetails.innerHTML = `
+                            <div class="account-loading">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                ${escapeHtml(error.message)}
+                            </div>
+                        `;
+                    }
+                }
+            );
+
+            // OPEN PASSWORD MODAL
+            document.getElementById("openPasswordModal").addEventListener(
+                "click",
+                function () {
+
+                    passwordForm.reset();
+
+                    passwordMessage.className = "password-form-message";
+                    passwordMessage.textContent = "";
+
+                    passwordMatchMessage.textContent = "";
+                    passwordMatchMessage.className = "password-match-message";
+
+                    // Reset all password visibility
+                    document.querySelectorAll(
+                        ".password-visibility i"
+                    ).forEach(function (icon) {
+                        icon.className = "fa-regular fa-eye";
+                    });
+
+                    // Hide all password fields
+                    currentPassword.type = "password";
+                    newPassword.type = "password";
+                    renewPassword.type = "password";
+
+                    openAccountModal(passwordOverlay);
+
+                }
+            );
+
+            // CLOSE MODALS
+            document.querySelectorAll(
+                "[data-close-account-modal]"
+            ).forEach(function (button) {
+
+                button.addEventListener("click", closeAccountModals);
+
+            });
+
+            [profileOverlay, passwordOverlay].forEach(function (overlay) {
+
+                overlay.addEventListener("click", function (event) {
+
+                    if (event.target === overlay) {
+                        closeAccountModals();
+                    }
+
                 });
 
-                const data = await response.json();
-
-                if (!response.ok || !data.success) {
-                    throw new Error(data.message || "Unable to load profile.");
-                }
-
-                const user = data.profile;
-
-                profileDetails.innerHTML = `
-                    <div class="profile-cover">
-                        <div class="profile-cover-avatar">
-                            <i class="fa-solid fa-user"></i>
-                        </div>
-
-                        <div class="profile-cover-info">
-                            <h3>${escapeHtml(user.name)}</h3>
-                            <p>${escapeHtml(user.role)}</p>
-                        </div>
-                    </div>
-
-                    <div class="profile-detail-grid">
-
-                        <div class="profile-detail-card">
-                            <span class="profile-detail-label">Employee Code</span>
-                            <span class="profile-detail-value">
-                                ${escapeHtml(user.employee_code)}
-                            </span>
-                        </div>
-
-                        <div class="profile-detail-card">
-                            <span class="profile-detail-label">Role</span>
-                            <span class="profile-detail-value">
-                                ${escapeHtml(user.role)}
-                            </span>
-                        </div>
-
-                        <div class="profile-detail-card full">
-                            <span class="profile-detail-label">
-                                ${String(user.role || "").toLowerCase() === "super_admin"
-                                    ? "Access Permission"
-                                    : "Assigned Departments"}
-                            </span>
-
-                            <span class="profile-detail-value">
-                                ${
-                                    String(user.role || "").toLowerCase() === "super_admin"
-                                        ? '<span class="profile-status">All Access</span>'
-                                        : (
-                                            Array.isArray(user.departments) &&
-                                            user.departments.length > 0
-                                                ? user.departments
-                                                    .map(function (department) {
-                                                        return escapeHtml(department);
-                                                    })
-                                                    .join(", ")
-                                                : "Not assigned"
-                                        )
-                                }
-                            </span>
-                        </div>
-
-                        <div class="profile-detail-card full">
-                            <span class="profile-detail-label">Account Status</span>
-                            <span class="profile-detail-value profile-status">
-                                ${escapeHtml(user.status)}
-                            </span>
-                        </div>
-
-                    </div>
-                `;
-
-            } catch (error) {
-                console.error("Profile loading error:", error);
-
-                profileDetails.innerHTML = `
-                    <div class="account-loading">
-                        <i class="fa-solid fa-circle-exclamation"></i>
-                        ${escapeHtml(error.message)}
-                    </div>
-                `;
-            }
-        });
-
-        document.getElementById("openPasswordModal").addEventListener("click", function () {
-            passwordForm.reset();
-
-            passwordMessage.className = "password-form-message";
-            passwordMessage.textContent = "";
-
-            passwordMatchMessage.textContent = "";
-            passwordMatchMessage.className = "password-match-message";
-
-            document.querySelectorAll(".password-visibility i").forEach(function (icon) {
-                icon.className = "fa-regular fa-eye";
             });
 
-            newPassword.type = "password";
-            renewPassword.type = "password";
+            document.addEventListener("keydown", function (event) {
 
-            openAccountModal(passwordOverlay);
-        });
+                if (event.key === "Escape") {
 
-        document.querySelectorAll("[data-close-account-modal]").forEach(function (button) {
-            button.addEventListener("click", closeAccountModals);
-        });
+                    closeDropdown();
 
-        [profileOverlay, passwordOverlay].forEach(function (overlay) {
-            overlay.addEventListener("click", function (event) {
-                if (event.target === overlay) {
-                    closeAccountModals();
+                    if (!profileOverlay.hidden || !passwordOverlay.hidden) {
+                        closeAccountModals();
+                    }
+
                 }
+
             });
-        });
 
-        document.addEventListener("keydown", function (event) {
-            if (event.key === "Escape") {
-                closeDropdown();
+            // SHOW / HIDE PASSWORD
+            document.querySelectorAll(
+                "[data-password-target]"
+            ).forEach(function (button) {
 
-                if (!profileOverlay.hidden || !passwordOverlay.hidden) {
-                    closeAccountModals();
-                }
-            }
-        });
+                button.addEventListener("click", function () {
 
-        document.querySelectorAll("[data-password-target]").forEach(function (button) {
-            button.addEventListener("click", function () {
-                const target = document.getElementById(button.dataset.passwordTarget);
+                    const target = document.getElementById(
+                        button.dataset.passwordTarget
+                    );
 
-                if (!target) return;
+                    if (!target) return;
 
-                const isPassword = target.type === "password";
-                target.type = isPassword ? "text" : "password";
+                    const isPassword = target.type === "password";
 
-                const icon = button.querySelector("i");
+                    target.type = isPassword ? "text" : "password";
 
-                if (icon) {
-                    icon.className = isPassword
-                        ? "fa-regular fa-eye-slash"
-                        : "fa-regular fa-eye";
-                }
+                    const icon = button.querySelector("i");
 
-                button.setAttribute(
-                    "aria-label",
-                    isPassword ? "Hide password" : "Show password"
-                );
+                    if (icon) {
+                        icon.className = isPassword
+                            ? "fa-regular fa-eye-slash"
+                            : "fa-regular fa-eye";
+                    }
+
+                    button.setAttribute(
+                        "aria-label",
+                        isPassword ? "Hide password" : "Show password"
+                    );
+
+                });
+
             });
-        });
 
-        function validatePasswordMatch() {
-            const first = newPassword.value;
-            const second = renewPassword.value;
+            // VALIDATE PASSWORD MATCH
+            function validatePasswordMatch() {
 
-            if (!first || !second) {
-                passwordMatchMessage.textContent = "";
-                passwordMatchMessage.className = "password-match-message";
+                const first = newPassword.value;
+                const second = renewPassword.value;
+
+                if (!first || !second) {
+
+                    passwordMatchMessage.textContent = "";
+                    passwordMatchMessage.className = "password-match-message";
+
+                    return false;
+                }
+
+                if (first === second) {
+
+                    passwordMatchMessage.textContent = "Passwords match.";
+                    passwordMatchMessage.className =
+                        "password-match-message match";
+
+                    return true;
+                }
+
+                passwordMatchMessage.textContent = "Passwords do not match.";
+                passwordMatchMessage.className =
+                    "password-match-message mismatch";
+
                 return false;
             }
 
-            if (first === second) {
-                passwordMatchMessage.textContent = "Passwords match.";
-                passwordMatchMessage.className = "password-match-message match";
-                return true;
-            }
+            newPassword.addEventListener("input", validatePasswordMatch);
+            renewPassword.addEventListener("input", validatePasswordMatch);
 
-            passwordMatchMessage.textContent = "Passwords do not match.";
-            passwordMatchMessage.className = "password-match-message mismatch";
-            return false;
-        }
+            // CHANGE PASSWORD SUBMIT
+            passwordForm.addEventListener("submit", async function (event) {
 
-        newPassword.addEventListener("input", validatePasswordMatch);
-        renewPassword.addEventListener("input", validatePasswordMatch);
+                event.preventDefault();
 
-        passwordForm.addEventListener("submit", async function (event) {
-            event.preventDefault();
+                const current = currentPassword.value;
+                const first = newPassword.value;
+                const second = renewPassword.value;
 
-            const first = newPassword.value;
-            const second = renewPassword.value;
+                passwordMessage.className = "password-form-message";
+                passwordMessage.textContent = "";
 
-            passwordMessage.className = "password-form-message";
-            passwordMessage.textContent = "";
+                // Validate current password
+                if (!current) {
 
-            if (first.length < 8) {
-                passwordMessage.textContent =
-                    "Password must contain at least 8 characters.";
-                passwordMessage.classList.add("error");
-                newPassword.focus();
-                return;
-            }
+                    passwordMessage.textContent =
+                        "Please enter your current password.";
 
-            if (first !== second) {
-                passwordMessage.textContent =
-                    "The two passwords do not match.";
-                passwordMessage.classList.add("error");
-                renewPassword.focus();
-                return;
-            }
+                    passwordMessage.classList.add("error");
+                    currentPassword.focus();
 
-            passwordSubmit.disabled = true;
-            passwordSubmit.innerHTML = `
-                <i class="fa-solid fa-spinner fa-spin"></i>
-                Updating...
-            `;
-
-            try {
-                const response = await fetch(changePasswordUrl, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "Accept": "application/json",
-                        "X-Requested-With": "XMLHttpRequest"
-                    },
-                    credentials: "same-origin",
-                    body: JSON.stringify({
-                        new_password: first,
-                        confirm_password: second
-                    })
-                });
-
-                const data = await response.json();
-
-                if (!response.ok || !data.success) {
-                    throw new Error(data.message || "Unable to update password.");
+                    return;
                 }
 
-                passwordMessage.textContent = data.message;
-                passwordMessage.className = "password-form-message success";
+                // Validate new password length
+                if (first.length < 8 || first.length > 128) {
 
-                passwordForm.reset();
+                    passwordMessage.textContent =
+                        "Password must contain 8 to 128 characters.";
 
-                passwordMatchMessage.textContent = "";
+                    passwordMessage.classList.add("error");
+                    newPassword.focus();
 
-                setTimeout(function () {
-                    closeAccountModals();
-                    passwordMessage.className = "password-form-message";
-                    passwordMessage.textContent = "";
-                }, 1400);
+                    return;
+                }
 
-            } catch (error) {
-                passwordMessage.textContent = error.message;
-                passwordMessage.className = "password-form-message error";
+                // Prevent same current and new password
+                if (current === first) {
 
-            } finally {
-                passwordSubmit.disabled = false;
+                    passwordMessage.textContent =
+                        "New password must be different from your current password.";
+
+                    passwordMessage.classList.add("error");
+                    newPassword.focus();
+
+                    return;
+                }
+
+                // Validate confirmation
+                if (!second || first !== second) {
+
+                    passwordMessage.textContent =
+                        "The two passwords do not match.";
+
+                    passwordMessage.classList.add("error");
+                    renewPassword.focus();
+
+                    return;
+                }
+
+                passwordSubmit.disabled = true;
+
                 passwordSubmit.innerHTML = `
-                    <i class="fa-solid fa-lock"></i>
-                    Update Password
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    Updating...
                 `;
-            }
-        });
 
-    })();
+                try {
+
+                    const response = await fetch(changePasswordUrl, {
+
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Accept": "application/json",
+                            "X-Requested-With": "XMLHttpRequest"
+                        },
+
+                        credentials: "same-origin",
+
+                        body: JSON.stringify({
+
+                            current_password: current,
+                            new_password: first,
+                            confirm_password: second
+
+                        })
+
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok || !data.success) {
+
+                        throw new Error(
+                            data.message || "Unable to update password."
+                        );
+
+                    }
+
+                    
+                    // SUCCESS
+                    passwordMessage.textContent =
+                        data.message || "Password updated successfully. Please login again.";
+
+                    passwordMessage.className =
+                        "password-form-message success";
+
+                    passwordForm.reset();
+
+                    passwordMatchMessage.textContent = "";
+                    passwordMatchMessage.className = "password-match-message";
+
+                    // Redirect to login page after successful password change
+                    setTimeout(function () {
+
+                        window.location.href = data.redirect || "/login";
+
+                    }, 1000);
+
+                    return;
+
+
+                } catch (error) {
+
+                    passwordMessage.textContent = error.message;
+
+                    passwordMessage.className =
+                        "password-form-message error";
+
+                } finally {
+
+                    passwordSubmit.disabled = false;
+
+                    passwordSubmit.innerHTML = `
+                        <i class="fa-solid fa-lock"></i>
+                        Update Password
+                    `;
+
+                }
+
+            });
+
+        })();
+        
     </script>
+
 
     {% block extra_js %}{% endblock %}
 

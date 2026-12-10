@@ -2343,76 +2343,126 @@ def profile_api():
         if conn:
             conn.close()
             
+
 @main.route("/api/change-password", methods=["POST"])
 @login_required
 def change_password_api():
 
     data = request.get_json(silent=True) or {}
 
-    new_password = data.get("new_password") or ""
-    confirm_password = data.get("confirm_password") or ""
+    current_password = data.get("current_password", "")
+    new_password = data.get("new_password", "")
+    confirm_password = data.get("confirm_password", "")
 
-    if len(new_password) < 8:
+    # Validate empty fields
+    if not current_password or not new_password or not confirm_password:
         return jsonify({
             "success": False,
-            "message": "Password must contain at least 8 characters."
+            "message": "All password fields are required."
         }), 400
 
-    if len(new_password) > 128:
+    # Validate password length
+    if len(new_password) < 8 or len(new_password) > 128:
         return jsonify({
             "success": False,
-            "message": "Password is too long."
+            "message": "Password must contain 8 to 128 characters."
         }), 400
 
+    # Confirm password
     if new_password != confirm_password:
         return jsonify({
             "success": False,
-            "message": "The passwords do not match."
+            "message": "New passwords do not match."
         }), 400
 
-    user_id = session.get("user_id")
-
-    conn = get_connection()
-    cur = conn.cursor()
+    conn = None
+    cur = None
 
     try:
-        password_hash = generate_password_hash(
-            new_password,
-            method="scrypt"
-        )
+        conn = get_connection()
+        cur = conn.cursor()
 
+        # Get current user's password hash
         cur.execute("""
-            UPDATE public.users
-            SET
-                password_hash = %s,
-                updated_at = CURRENT_TIMESTAMP
+            SELECT password_hash
+            FROM public.users
             WHERE id = %s
               AND is_active = TRUE
-            RETURNING id
-        """, (password_hash, user_id))
+            FOR UPDATE
+        """, (session.get("user_id"),))
 
-        updated = cur.fetchone()
+        user = cur.fetchone()
 
-        if updated is None:
+        if not user:
             conn.rollback()
 
             return jsonify({
                 "success": False,
-                "message": "Active user account not found."
+                "message": "User account not found."
             }), 404
+
+        current_password_hash = user[0]
+
+        # Verify current password
+        if not check_password_hash(
+            current_password_hash,
+            current_password
+        ):
+            conn.rollback()
+
+            return jsonify({
+                "success": False,
+                "message": "Incorrect current password."
+            }), 400
+
+        # Prevent using the same password
+        if check_password_hash(
+            current_password_hash,
+            new_password
+        ):
+            conn.rollback()
+
+            return jsonify({
+                "success": False,
+                "message": "New password must be different from your current password."
+            }), 400
+
+        # Hash new password
+        new_password_hash = generate_password_hash(
+            new_password,
+            method="scrypt"
+        )
+
+        # Update password
+        cur.execute("""
+            UPDATE public.users
+            SET password_hash = %s,
+                updated_at = NOW()
+            WHERE id = %s
+              AND is_active = TRUE
+        """, (
+            new_password_hash,
+            session.get("user_id")
+        ))
 
         conn.commit()
 
+        # Logout current account after successful password change
+        session.clear()
+
         return jsonify({
             "success": True,
-            "message": "Your password has been updated successfully."
-        })
+            "message": "Password updated successfully. Please login again.",
+            "redirect": url_for("main.login")
+        }), 200
 
-    except Exception:
-        conn.rollback()
+    except Exception as e:
+
+        if conn:
+            conn.rollback()
 
         current_app.logger.exception(
-            "Change password API failed."
+            "Change password error"
         )
 
         return jsonify({
@@ -2421,6 +2471,10 @@ def change_password_api():
         }), 500
 
     finally:
-        cur.close()
-        conn.close()
+
+        if cur:
+            cur.close()
+
+        if conn:
+            conn.close()
 
