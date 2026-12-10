@@ -1421,48 +1421,77 @@ document.addEventListener("DOMContentLoaded", function () {
         const options = getOptionEntries(question.options);
 
         const chosen = answers[String(index)] ??
-                      answers[index] ??
-                      null;
+                    answers[index] ??
+                    null;
 
         const correct = question.correct_option ??
                         question.correct_answer ??
                         question.answer ??
                         null;
 
+        const questionType = question.question_type || 'multiple_choice';
+
+        // ==========================================
+        // WRITTEN QUESTION
+        // ==========================================
+        if (questionType === 'written') {
+            // ကိုယ်ရေးထားတဲ့ အဖြေကို ယူမယ်
+            const writtenAnswer = (chosen !== null && chosen !== undefined)
+                ? String(chosen)
+                : '';
+
+            return `
+                <div class="question-result-card">
+                    <div class="question-top">
+                        <div class="question-number">
+                            Question ${index + 1}
+                            <span style="font-size: 10px; background: #f0f9f5; color: #157a5b; padding: 3px 8px; border-radius: 5px; margin-left: 8px; font-weight: 700;">WRITTEN</span>
+                        </div>
+                        <div class="question-text">
+                            ${escapeHTML(getQuestionText(question))}
+                        </div>
+                    </div>
+
+                    <div class="written-answer-display">
+                        <div style="font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Candidate's Answer</div>
+                        <div style="font-size: 14px; color: #1f2937; line-height: 1.7; background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid #e2e8f0; min-height: 50px;">
+                            ${writtenAnswer ? escapeHTML(writtenAnswer) : '<span style="color: #94a3b8; font-style: italic;">No answer provided</span>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // MULTIPLE CHOICE QUESTION (Existing Logic)
+        // ==========================================
         const selectedOption = findOption(options, chosen);
         const correctOption = findOption(options, correct);
 
         let optionsHTML = "";
 
         if (options.length) {
-
             optionsHTML = options.map(function (option) {
-
                 const isSelected = Boolean(
                     selectedOption &&
-                    normalize(option.key) ===
-                    normalize(selectedOption.key)
+                    normalize(option.key) === normalize(selectedOption.key)
                 );
 
                 const isRight = Boolean(
                     correctOption &&
-                    normalize(option.key) ===
-                    normalize(correctOption.key)
+                    normalize(option.key) === normalize(correctOption.key)
                 );
 
                 let radioClass = "";
                 let resultIcon = "";
 
-                // Candidate selected this option
                 if (isSelected) {
                     radioClass = "selected";
                 }
 
-                // Correct answer gets a green check
                 if (isRight) {
                     resultIcon = `
-                        <span class="option-result-icon correct"
-                              title="Correct answer">
+                        <span class="option-result-icon correct" title="Correct answer">
                             <i class="fas fa-check-circle"></i>
                         </span>`;
                 }
@@ -1470,25 +1499,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 return `
                     <div class="answer-option">
                         <span class="option-radio ${radioClass}"></span>
-                        <span class="option-letter">
-                            ${escapeHTML(option.key)}.
-                        </span>
-                        <span class="option-text">
-                            ${escapeHTML(option.text)}
-                        </span>
+                        <span class="option-letter">${escapeHTML(option.key)}.</span>
+                        <span class="option-text">${escapeHTML(option.text)}</span>
                         ${resultIcon}
                     </div>
                 `;
-
             }).join("");
-
         } else {
-
             optionsHTML = `
                 <div class="no-answer-data" style="display:block; color:#64748b;">
                     Option data is unavailable.
-                </div>
-            `;
+                </div>`;
         }
 
         let correctAnswerText = "Unavailable";
@@ -1508,6 +1529,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 <div class="question-top">
                     <div class="question-number">
                         Question ${index + 1}
+                        <span style="font-size: 10px; background: #e0f2fe; color: #0284c7; padding: 3px 8px; border-radius: 5px; margin-left: 8px; font-weight: 700;">MCQ</span>
                     </div>
                     <div class="question-text">
                         ${escapeHTML(getQuestionText(question))}
@@ -1525,7 +1547,7 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
         `;
     }
-
+    
     document.querySelectorAll(".view-result-btn").forEach(function (button) {
 
         button.addEventListener("click", function () {

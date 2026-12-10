@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+
+{% block title %}View Questions{% endblock %}
+{% block page_heading %}View Question Bank{% endblock %}
+{% block page_subtitle %}Review all questions in this exam bank.{% endblock %}
+
+{% block extra_css %}
+<style>
+:root {
+    --exam-primary: #635bdb;
+    --exam-primary-soft: #f0efff;
+    --exam-text: #20243a;
+    --exam-muted: #858ba3;
+    --exam-border: #e9eaf2;
+    --exam-success: #159b75;
+    --exam-danger: #e05263;
+    --exam-radius: 18px;
+    --exam-shadow: 0 8px 30px rgba(34,39,75,.055);
+}
+
+.exam-wrap { max-width: 1000px; margin: 0 auto; padding: 8px 0 45px; color: var(--exam-text); }
+
+.exam-intro {
+    position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    padding: 27px 30px; margin-bottom: 24px; border-radius: 20px; color: #fff;
+    background: linear-gradient(115deg,#5148c7 0%,#7168e8 58%,#9188f4 100%);
+    box-shadow: 0 12px 28px rgba(99,91,219,.18);
+}
+.intro-content { position: relative; z-index: 1; }
+.intro-eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: rgba(255,255,255,.78); margin-bottom: 9px; }
+.intro-title { font-size: 22px; font-weight: 750; letter-spacing: -.5px; margin: 0 0 7px; color: #fff; }
+.intro-description { margin: 0; font-size: 13px; color: rgba(255,255,255,.82); line-height: 1.7; }
+.intro-icon { position: relative; z-index: 1; width: 65px; height: 65px; flex-shrink: 0; display: grid; place-items: center; border-radius: 19px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.2); font-size: 27px; backdrop-filter: blur(8px); }
+
+.panel { background: #fff; border: 1px solid var(--exam-border); border-radius: var(--exam-radius); padding: 27px; margin-bottom: 22px; box-shadow: var(--exam-shadow); }
+.panel-header { display: flex; align-items: center; gap: 13px; padding-bottom: 20px; margin-bottom: 23px; border-bottom: 1px solid #f0f0f5; }
+.panel-header-icon { width: 43px; height: 43px; display: grid; place-items: center; flex-shrink: 0; border-radius: 13px; color: var(--exam-primary); background: var(--exam-primary-soft); font-size: 17px; }
+.panel-title { font-size: 16px; font-weight: 750; color: var(--exam-text); }
+.panel-subtitle { color: var(--exam-muted); font-size: 12px; margin-top: 4px; }
+
+.meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+.meta-item { background: #fbfbfe; border: 1px solid #e7e8f0; border-radius: 11px; padding: 15px; }
+.meta-label { display: block; font-size: 10px; font-weight: 700; color: #858ba3; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.meta-value { font-size: 13px; font-weight: 600; color: var(--exam-text); }
+
+/* Question Cards */
+.question-card { background: #fff; border: 1px solid #e9e9f2; border-radius: 16px; padding: 23px; margin-bottom: 17px; transition: all .22s ease; }
+.question-card:hover { border-color: #d8d5f7; box-shadow: 0 8px 24px rgba(71,65,145,.055); }
+.question-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #f0f0f5; }
+.question-number { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 750; color: var(--exam-primary); background: var(--exam-primary-soft); padding: 8px 13px; border-radius: 9px; }
+.question-type-badge { font-size: 10px; font-weight: 700; padding: 5px 10px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.badge-mcq { background: #e0f2fe; color: #0284c7; }
+.badge-written { background: #f0f9f5; color: #157a5b; }
+
+.question-text { font-size: 14px; font-weight: 600; color: #30344b; line-height: 1.7; margin-bottom: 18px; }
+
+.options-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.option-item { display: flex; align-items: center; gap: 12px; padding: 12px 15px; background: #f9f9fc; border: 1px solid #e9eaf1; border-radius: 11px; }
+.option-item.correct { background: #e7f8ef; border-color: #a7e8c8; }
+.option-label { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: #ededf5; color: #737991; font-size: 12px; font-weight: 800; flex-shrink: 0; }
+.option-item.correct .option-label { background: var(--exam-success); color: #fff; }
+.option-text { font-size: 13px; font-weight: 500; color: var(--exam-text); flex: 1; }
+.correct-indicator { color: var(--exam-success); font-size: 14px; flex-shrink: 0; }
+
+.written-answer-box { display: flex; align-items: flex-start; gap: 10px; padding: 15px; background: #f0f9f5; border: 1px solid #d1f0e2; border-radius: 10px; color: #157a5b; font-size: 13px; line-height: 1.6; }
+.written-answer-box i { margin-top: 2px; color: var(--exam-success); }
+
+.actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 25px; padding: 19px 22px; background: #fff; border: 1px solid var(--exam-border); border-radius: 15px; box-shadow: var(--exam-shadow); }
+.actions-right { display: flex; gap: 10px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 41px; padding: 10px 17px; font-family: inherit; font-size: 12px; font-weight: 700; border-radius: 10px; border: 1px solid transparent; cursor: pointer; text-decoration: none; transition: all .22s ease; }
+.btn-light { color: #555b72; background: #fff; border-color: #e5e6ef; }
+.btn-light:hover { color: var(--exam-primary); background: #f8f7ff; border-color: #d3cff5; }
+.btn-primary { color: #fff; background: linear-gradient(135deg,#665de0,#5148c7); box-shadow: 0 4px 11px rgba(99,91,219,.2); }
+.btn-primary:hover { background: linear-gradient(135deg,#554bcf,#443bb5); transform: translateY(-2px); }
+
+@media (max-width: 768px) {
+    .meta-grid { grid-template-columns: 1fr; }
+    .options-list { grid-template-columns: 1fr; }
+    .actions { flex-direction: column; align-items: stretch; }
+    .actions-right { flex-direction: column-reverse; width: 100%; }
+    .btn { width: 100%; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="exam-wrap">
+
+    <div class="exam-intro">
+        <div class="intro-content">
+            <div class="intro-eyebrow"><i class="fa-solid fa-eye"></i> QUESTION BANK PREVIEW</div>
+            <h2 class="intro-title">{{ exam_set.exam_title }}</h2>
+            <p class="intro-description">Review all questions and options for this examination.</p>
+        </div>
+        <div class="intro-icon"><i class="fa-solid fa-file-circle-check"></i></div>
+    </div>
+
+    <!-- Exam Information -->
+    <section class="panel">
+        <div class="panel-header">
+            <div class="panel-header-icon"><i class="fa-solid fa-layer-group"></i></div>
+            <div>
+                <div class="panel-title">Question Bank Information</div>
+                <div class="panel-subtitle">Basic details of this examination.</div>
+            </div>
+        </div>
+
+        <div class="meta-grid">
+            <div class="meta-item">
+                <span class="meta-label">Department</span>
+                <span class="meta-value">{{ exam_set.department_name }}</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Sub Department / Category</span>
+                <span class="meta-value">{{ exam_set.sub_department or '—' }}</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Total Questions</span>
+                <span class="meta-value">{{ questions|length }} Questions</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Status</span>
+                <span class="meta-value">
+                    {% if exam_set.is_active %}
+                    <span style="color: var(--exam-success);">Active</span>
+                    {% else %}
+                    <span style="color: var(--exam-danger);">Inactive</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+
+        {% if exam_set.description %}
+        <div style="margin-top: 18px; padding: 15px; background: #fbfbfe; border-radius: 11px; border: 1px solid #e7e8f0; font-size: 13px; line-height: 1.7; color: #59647c;">
+            <strong style="display: block; margin-bottom: 6px; font-size: 11px; text-transform: uppercase; color: #858ba3;">Description</strong>
+            {{ exam_set.description }}
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Questions List -->
+    <section class="panel">
+        <div class="panel-header">
+            <div class="panel-header-icon"><i class="fa-solid fa-circle-question"></i></div>
+            <div>
+                <div class="panel-title">Exam Questions</div>
+                <div class="panel-subtitle">All questions in this bank.</div>
+            </div>
+        </div>
+
+        {% for q in questions %}
+        <div class="question-card">
+            <div class="question-head">
+                <span class="question-number"><i class="fa-solid fa-hashtag"></i> Question {{ loop.index }}</span>
+                {% if q.question_type == 'written' %}
+                <span class="question-type-badge badge-written">Written</span>
+                {% else %}
+                <span class="question-type-badge badge-mcq">Multiple Choice</span>
+                {% endif %}
+            </div>
+
+            <div class="question-text">{{ q.question_text }}</div>
+
+            {% if q.question_type == 'written' %}
+            <!-- <div class="written-answer-box">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>This is a written question. Candidates will type their answer.</span>
+            </div> -->
+            {% else %}
+            <div class="options-list">
+                {% set letters = ['A', 'B', 'C', 'D'] %}
+                {% for option in q.options %}
+                {% set is_correct = (loop.index0 == q.correct_option) %}
+                <div class="option-item {% if is_correct %}correct{% endif %}">
+                    <span class="option-label">{{ letters[loop.index0] }}</span>
+                    <span class="option-text">{{ option }}</span>
+                    {% if is_correct %}
+                    <i class="fa-solid fa-circle-check correct-indicator"></i>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 40px; color: #8992a6;">
+            <i class="fa-regular fa-folder-open" style="font-size: 30px; margin-bottom: 10px; display: block;"></i>
+            <p>No questions found in this bank.</p>
+        </div>
+        {% endfor %}
+    </section>
+
+    <!-- Actions -->
+    <div class="actions">
+        <div style="font-size: 11px; color: var(--exam-muted);">
+            <i class="fa-solid fa-shield-halved" style="color: var(--exam-success);"></i>
+            Read-only view
+        </div>
+        <div class="actions-right">
+            <a href="{{ url_for('exam.exam_list') }}" class="btn btn-light"><i class="fa-solid fa-arrow-left"></i> Back to List</a>
+            <a href="{{ url_for('exam.exam_edit', exam_set_id=exam_set.id) }}" class="btn btn-primary"><i class="fa-solid fa-pen-to-square"></i> Edit Question Bank</a>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

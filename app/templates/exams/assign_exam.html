@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Assign Exam{% endblock %}
@@ -195,7 +196,6 @@
 .question-item:last-child { border-bottom:0; }
 .question-item input { accent-color:var(--exam-primary); margin-top:2px; }
 
-/* RANDOM PREVIEW */
 .random-preview {
     margin-top:16px; padding:16px;
     background:#fbfaff; border:1px solid #e9e7ff;
@@ -405,7 +405,7 @@
                             <div class="panel-subtitle">
                                 Select a candidate with an existing interview schedule.
                                 You can assign examinations in advance.
-                            </div>                        
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -503,7 +503,9 @@
                                 <option value="{{ item.id }}"
                                         data-count="{{ item.question_count }}"
                                         data-department-id="{{ item.department_id }}"
-                                        data-sub-department-id="{{ item.sub_department_id }}">
+                                        data-sub-department-id="{{ item.sub_department_id }}"
+                                        data-department-name="{{ item.department_name|e }}"
+                                        data-sub-department-name="{{ item.sub_department_name|e }}">
                                     {{ item.exam_title }} ({{ item.question_count }} questions)
                                 </option>
                                 {% endif %}
@@ -591,7 +593,6 @@
                 </div>
             </section>
 
-            
             <!-- EXAM DURATION -->
             <section class="panel">
                 <div class="panel-header">
@@ -634,7 +635,6 @@
                     will not expire.
                 </div>
             </section>
-
 
             <!-- ACTIONS -->
             <div class="actions">
@@ -712,7 +712,7 @@
                             <i class="fa-solid fa-circle-info"></i>
                             This examination link does not expire.
                             The candidate can start the exam when the scheduled interview time arrives.
-                        </div>  
+                        </div>
                     </div>
                 </div>
 
@@ -734,7 +734,7 @@
                     <button type="button" class="btn light" onclick="switchExamTab('assign')">
                         <i class="fa-solid fa-arrow-left"></i> Back to Assignment
                     </button>
-                    
+
                     <a
                         href="{{ qr_url }}"
                         download="exam_qr_{{ assignment.id }}.png"
@@ -744,7 +744,6 @@
                         <i class="fas fa-download"></i>
                         Download QR Code
                     </a>
-
                 </div>
             </section>
 
@@ -764,12 +763,14 @@
         </div>
     </div>
 </div>
+
 <!-- SUB DEPARTMENT DATA -->
 <div id="subDepartmentData" hidden>
     {% for item in sub_departments %}
     <span
         data-id="{{ item.id }}"
         data-department-id="{{ item.department_id }}"
+        data-department-name="{{ item.department_name|e }}"
         data-name="{{ item.sub_department_name|e }}">
     </span>
     {% endfor %}
@@ -855,10 +856,8 @@ const assignForm = document.getElementById('assignForm');
 
 /* =====================================================
    SUB DEPARTMENT DATA FROM DATABASE
-   Source: sub_departments table
-   Read from HTML instead of embedding Jinja in JS
+   Department Name based matching
 ===================================================== */
-
 const subDepartmentDataElement =
     document.getElementById('subDepartmentData');
 
@@ -868,6 +867,7 @@ const subDepartmentData = subDepartmentDataElement
     ).map(item => ({
         id: String(item.dataset.id || ''),
         departmentId: String(item.dataset.departmentId || ''),
+        departmentName: item.dataset.departmentName || '',
         name: item.dataset.name || ''
     }))
     : [];
@@ -898,6 +898,10 @@ const allCandidateRows = candidateList
 /* =====================================================
    COMMON HELPERS
 ===================================================== */
+function normalizeName(value) {
+    return String(value || '').trim().toLowerCase();
+}
+
 function getSelectionMethod() {
     return document.querySelector(
         'input[name="selection_method"]:checked'
@@ -909,8 +913,20 @@ function getSelectedCandidateRow() {
     return radio ? radio.closest('.candidate-row') : null;
 }
 
-function getSelectedDepartmentId() {
-    return String(getSelectedCandidateRow()?.dataset.departmentId || '');
+function getSelectedDepartmentName() {
+    return normalizeName(
+        getSelectedCandidateRow()?.dataset.departmentName || ''
+    );
+}
+
+function getSelectedSubDepartmentName() {
+    const selectedId = String(subDepartment?.value || '');
+
+    const selected = subDepartmentData.find(item =>
+        String(item.id) === selectedId
+    );
+
+    return selected?.name || '';
 }
 
 function clearQuestionBankSelection() {
@@ -1100,12 +1116,13 @@ function resetQuestionList() {
 
 /* =====================================================
    FILTER SUB DEPARTMENTS
-   Match candidate department_id
+   Match Department Name instead of Department ID
 ===================================================== */
-
-function filterSubDepartments(departmentId) {
+function filterSubDepartments(departmentName) {
 
     if (!subDepartment || !examSet) return;
+
+    const normalizedDepartmentName = normalizeName(departmentName);
 
     subDepartment.innerHTML = '';
     subDepartment.disabled = true;
@@ -1113,14 +1130,14 @@ function filterSubDepartments(departmentId) {
     const placeholder = document.createElement('option');
     placeholder.value = '';
 
-    placeholder.textContent = departmentId
+    placeholder.textContent = normalizedDepartmentName
         ? 'Select sub department'
         : 'Select a candidate first';
 
     subDepartment.appendChild(placeholder);
 
     const matchingSubDepartments = subDepartmentData.filter(item =>
-        item.departmentId === String(departmentId || '')
+        normalizeName(item.departmentName) === normalizedDepartmentName
     );
 
     matchingSubDepartments.forEach(item => {
@@ -1133,23 +1150,25 @@ function filterSubDepartments(departmentId) {
     });
 
     subDepartment.disabled =
-        !departmentId || matchingSubDepartments.length === 0;
+        !normalizedDepartmentName || matchingSubDepartments.length === 0;
 
-    if (departmentId && matchingSubDepartments.length === 0) {
+    if (normalizedDepartmentName && matchingSubDepartments.length === 0) {
         placeholder.textContent = 'No sub departments available';
     }
 
-    filterQuestionBanks(departmentId, '');
+    filterQuestionBanks(departmentName, '');
 }
 
 /* =====================================================
    FILTER QUESTION BANKS
-   Match department_id + sub_department_id
+   Match Department Name + Sub Department Name
 ===================================================== */
-
-function filterQuestionBanks(departmentId, subDepartmentId) {
+function filterQuestionBanks(departmentName, subDepartmentName) {
 
     if (!examSet) return;
+
+    const normalizedDepartmentName = normalizeName(departmentName);
+    const normalizedSubDepartmentName = normalizeName(subDepartmentName);
 
     examSet.value = '';
     examSet.disabled = true;
@@ -1164,9 +1183,9 @@ function filterQuestionBanks(departmentId, subDepartmentId) {
             option.hidden = false;
             option.disabled = false;
 
-            if (!departmentId) {
+            if (!normalizedDepartmentName) {
                 option.textContent = 'Select a candidate first';
-            } else if (!subDepartmentId) {
+            } else if (!normalizedSubDepartmentName) {
                 option.textContent = 'Select a sub department first';
             } else {
                 option.textContent = 'Select question bank';
@@ -1175,17 +1194,17 @@ function filterQuestionBanks(departmentId, subDepartmentId) {
             return;
         }
 
-        const bankDepartmentId =
-            String(option.dataset.departmentId || '');
+        const bankDepartmentName =
+            normalizeName(option.dataset.departmentName || '');
 
-        const bankSubDepartmentId =
-            String(option.dataset.subDepartmentId || '');
+        const bankSubDepartmentName =
+            normalizeName(option.dataset.subDepartmentName || '');
 
         const matches =
-            Boolean(departmentId) &&
-            Boolean(subDepartmentId) &&
-            bankDepartmentId === String(departmentId) &&
-            bankSubDepartmentId === String(subDepartmentId);
+            Boolean(normalizedDepartmentName) &&
+            Boolean(normalizedSubDepartmentName) &&
+            bankDepartmentName === normalizedDepartmentName &&
+            bankSubDepartmentName === normalizedSubDepartmentName;
 
         option.hidden = !matches;
         option.disabled = !matches;
@@ -1193,12 +1212,11 @@ function filterQuestionBanks(departmentId, subDepartmentId) {
         if (matches) {
             availableBanks.push(option);
         }
-
     });
 
     resetQuestionList();
 
-    if (!departmentId || !subDepartmentId) {
+    if (!normalizedDepartmentName || !normalizedSubDepartmentName) {
         return;
     }
 
@@ -1217,13 +1235,9 @@ function filterQuestionBanks(departmentId, subDepartmentId) {
     examSet.disabled = false;
 
     if (availableBanks.length === 1) {
-
         examSet.value = availableBanks[0].value;
-
         handleQuestionBankSelection();
-
     }
-
 }
 
 /* =====================================================
@@ -1235,13 +1249,13 @@ function handleCandidateSelection(radio) {
     const row = radio.closest('.candidate-row');
     if (!row) return;
 
-    const departmentId = String(row.dataset.departmentId || '');
+    const departmentName = row.dataset.departmentName || '';
 
     if (candidateDepartment) {
-        candidateDepartment.value = row.dataset.departmentName || '';
+        candidateDepartment.value = departmentName;
     }
 
-    filterSubDepartments(departmentId);
+    filterSubDepartments(departmentName);
 }
 
 if (candidateList) {
@@ -1263,8 +1277,8 @@ if (candidateList) {
 if (subDepartment) {
     subDepartment.addEventListener('change', function () {
         filterQuestionBanks(
-            getSelectedDepartmentId(),
-            String(this.value || '')
+            getSelectedDepartmentName(),
+            getSelectedSubDepartmentName()
         );
     });
 }
@@ -1727,9 +1741,11 @@ if (questionCount) {
 
 /* =====================================================
    FORM VALIDATION
+   Department Name based matching
 ===================================================== */
 if (assignForm) {
     assignForm.addEventListener('submit', event => {
+
         const selectedCandidate = document.querySelector(
             'input[name="interview_id"]:checked'
         );
@@ -1742,8 +1758,8 @@ if (assignForm) {
 
         const selectedRow = selectedCandidate.closest('.candidate-row');
 
-        const candidateDepartmentId =
-            String(selectedRow?.dataset.departmentId || '');
+        const candidateDepartmentName =
+            normalizeName(selectedRow?.dataset.departmentName || '');
 
         const selectedSubDepartmentId =
             String(subDepartment?.value || '');
@@ -1754,15 +1770,15 @@ if (assignForm) {
             return;
         }
 
-        // Ensure the selected subdepartment belongs to candidate department.
-        const selectedSubDepartment = subDepartment.options[
-            subDepartment.selectedIndex
-        ];
-
-        const validSubDepartment = subDepartmentData.some(item =>
-            String(item.id) === selectedSubDepartmentId &&
-            String(item.departmentId) === candidateDepartmentId
+        // Validate subdepartment using Department Name.
+        const selectedSubDepartment = subDepartmentData.find(item =>
+            String(item.id) === selectedSubDepartmentId
         );
+
+        const validSubDepartment =
+            selectedSubDepartment &&
+            normalizeName(selectedSubDepartment.departmentName) ===
+                candidateDepartmentName;
 
         if (!validSubDepartment) {
             event.preventDefault();
@@ -1778,22 +1794,30 @@ if (assignForm) {
 
         const selectedBank = examSet.options[examSet.selectedIndex];
 
-        const bankDepartmentId =
-            String(selectedBank?.dataset.departmentId || '');
+        const bankDepartmentName =
+            normalizeName(selectedBank?.dataset.departmentName || '');
 
-        const bankSubDepartmentId =
-            String(selectedBank?.dataset.subDepartmentId || '');
+        const bankSubDepartmentName =
+            normalizeName(selectedBank?.dataset.subDepartmentName || '');
 
+        const selectedSubDepartmentName =
+            normalizeName(selectedSubDepartment.name);
+
+        // Validate question bank using Department Name.
         if (
-            !candidateDepartmentId ||
-            candidateDepartmentId !== bankDepartmentId
+            !candidateDepartmentName ||
+            candidateDepartmentName !== bankDepartmentName
         ) {
             event.preventDefault();
             alert('The selected question bank does not belong to the candidate department.');
             return;
         }
 
-        if (selectedSubDepartmentId !== bankSubDepartmentId) {
+        // Validate question bank using Sub Department Name.
+        if (
+            !selectedSubDepartmentName ||
+            selectedSubDepartmentName !== bankSubDepartmentName
+        ) {
             event.preventDefault();
             alert('The selected question bank does not belong to the selected sub department.');
             return;

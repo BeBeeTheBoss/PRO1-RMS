@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 {% block title %}Create Exam Questions{% endblock %}
 {% block page_heading %}Create Exam Questions{% endblock %}
@@ -283,6 +282,67 @@
 .question-card .field textarea {
     min-height: 85px;
     background: #fcfcff;
+}
+
+/* Question Type Selector */
+.question-type-wrapper {
+    margin-bottom: 18px;
+}
+
+.question-type-wrapper label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #424760;
+    margin-bottom: 8px;
+}
+
+.question-type-select {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 13px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--exam-text);
+    background: #fbfbfe;
+    border: 1px solid #e7e8f0;
+    border-radius: 10px;
+    outline: none;
+    cursor: pointer;
+    transition: var(--exam-transition);
+}
+
+.question-type-select:hover {
+    border-color: #d1d0ed;
+    background: #fff;
+}
+
+.question-type-select:focus {
+    border-color: var(--exam-primary);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(99,91,219,.09);
+}
+
+/* Written answer hint */
+.written-answer-hint {
+    display: none;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 8px;
+    padding: 13px 15px;
+    border-radius: 10px;
+    background: #f0f9f5;
+    border: 1px solid #d1f0e2;
+    color: #157a5b;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.written-answer-hint i {
+    margin-top: 2px;
+    color: #159b75;
+    font-size: 14px;
 }
 
 .options-grid {
@@ -642,7 +702,7 @@
             </div>
             <h2 class="intro-title">Build Your Question Bank</h2>
             <p class="intro-description">
-                Organize exam information and create multiple-choice questions
+                Organize exam information and create multiple-choice or written questions
                 for your candidate assessments.
             </p>
         </div>
@@ -733,7 +793,7 @@
                 <div>
                     <div class="panel-title">Exam Questions</div>
                     <div class="panel-subtitle">
-                        Add your questions and select the correct answer for each one.
+                        Add multiple-choice or written questions for your exam.
                     </div>
                 </div>
             </div>
@@ -749,8 +809,8 @@
 
             <p class="hint">
                 <i class="fa-solid fa-circle-info"></i>
-                Each question must contain four options and exactly one correct answer.
-                Select the radio button beside the correct answer.
+                Multiple-choice questions require four options and one correct answer.
+                Written questions allow candidates to type their answers.
             </p>
         </section>
 
@@ -803,32 +863,21 @@ document.addEventListener('DOMContentLoaded', function () {
     // ==================================================
 
     const examTitleInput = document.getElementById('examTitle');
-
-    const examSuggestions = document.getElementById(
-        'examTitleSuggestions'
-    );
-
-    const examTitleStatus = document.getElementById(
-        'examTitleStatus'
-    );
+    const examSuggestions = document.getElementById('examTitleSuggestions');
+    const examTitleStatus = document.getElementById('examTitleStatus');
 
     let examSearchTimer = null;
     let isDuplicateExamTitle = false;
     let lastCheckedTitle = '';
 
-    const examTitleSearchUrl =
-        "{{ url_for('exam.exam_title_suggestions') }}";
-
+    const examTitleSearchUrl = "{{ url_for('exam.exam_title_suggestions') }}";
 
     function hideExamSuggestions() {
-
         examSuggestions.style.display = 'none';
         examSuggestions.innerHTML = '';
     }
 
-
     function showExamSuggestions(results) {
-
         examSuggestions.innerHTML = '';
 
         if (!results.length) {
@@ -837,35 +886,24 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         results.forEach(item => {
-
             const wrapper = document.createElement('div');
-
             wrapper.className = 'exam-suggestion-item';
 
             const title = document.createElement('div');
-
             title.className = 'exam-suggestion-title';
             title.textContent = item.exam_title;
 
             const meta = document.createElement('div');
-
             meta.className = 'exam-suggestion-meta';
-
-            meta.textContent =
-                `Department: ${item.department || '-'} | ` +
-                `Sub Department: ${item.sub_department || '-'}`;
+            meta.textContent = `Department: ${item.department || '-'} | ` + `Sub Department: ${item.sub_department || '-'}`;
 
             wrapper.appendChild(title);
             wrapper.appendChild(meta);
 
             if (item.is_duplicate) {
-
                 const badge = document.createElement('span');
-
                 badge.className = 'exam-suggestion-badge';
-
                 badge.textContent = 'EXACT DUPLICATE';
-
                 wrapper.appendChild(badge);
             }
 
@@ -875,9 +913,7 @@ document.addEventListener('DOMContentLoaded', function () {
         examSuggestions.style.display = 'block';
     }
 
-
     async function checkExamTitle() {
-
         const title = examTitleInput.value.trim();
 
         isDuplicateExamTitle = false;
@@ -892,14 +928,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         try {
-
             const response = await fetch(
                 `${examTitleSearchUrl}?q=${encodeURIComponent(title)}`,
                 {
                     method: 'GET',
-                    headers: {
-                        'Accept': 'application/json'
-                    }
+                    headers: { 'Accept': 'application/json' }
                 }
             );
 
@@ -909,7 +942,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const data = await response.json();
 
-            // Ignore outdated search results
             if (examTitleInput.value.trim() !== title) {
                 return;
             }
@@ -919,57 +951,34 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const results = data.results || [];
-
             showExamSuggestions(results);
-
             isDuplicateExamTitle = Boolean(data.duplicate);
-
             lastCheckedTitle = title;
 
             if (isDuplicateExamTitle) {
-
-                examTitleStatus.className =
-                    'exam-title-status error';
-
-                examTitleStatus.textContent =
-                    'This Exam Title already exists. Please use another title.';
-
+                examTitleStatus.className = 'exam-title-status error';
+                examTitleStatus.textContent = 'This Exam Title already exists. Please use another title.';
             } else {
-
-                examTitleStatus.className =
-                    'exam-title-status success';
-
-                examTitleStatus.textContent =
-                    'This Exam Title is available.';
+                examTitleStatus.className = 'exam-title-status success';
+                examTitleStatus.textContent = 'This Exam Title is available.';
             }
 
             saveDraft();
 
         } catch (error) {
-
             console.error('Exam title check error:', error);
-
             isDuplicateExamTitle = false;
             lastCheckedTitle = '';
-
             hideExamSuggestions();
-
-            examTitleStatus.className =
-                'exam-title-status error';
-
-            examTitleStatus.textContent =
-                'Unable to verify Exam Title. Please try again.';
+            examTitleStatus.className = 'exam-title-status error';
+            examTitleStatus.textContent = 'Unable to verify Exam Title. Please try again.';
         }
     }
 
-
     examTitleInput.addEventListener('input', function () {
-
         clearTimeout(examSearchTimer);
-
         isDuplicateExamTitle = false;
         lastCheckedTitle = '';
-
         examTitleStatus.className = 'exam-title-status';
         examTitleStatus.textContent = '';
 
@@ -981,28 +990,18 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         examSearchTimer = setTimeout(() => {
-
             examSearchTimer = null;
-
             checkExamTitle();
-
         }, 350);
     });
 
-
     document.addEventListener('click', function (e) {
-
-        if (
-            !examSuggestions.contains(e.target) &&
-            e.target !== examTitleInput
-        ) {
+        if (!examSuggestions.contains(e.target) && e.target !== examTitleInput) {
             hideExamSuggestions();
         }
     });
 
-
     examTitleInput.addEventListener('focus', function () {
-
         if (examSuggestions.children.length) {
             examSuggestions.style.display = 'block';
         }
@@ -1016,52 +1015,30 @@ document.addEventListener('DOMContentLoaded', function () {
     // ==================================================
 
     function filterSubDepartments(preserveValue = false) {
-
         if (!departmentSelect || !subDepartmentSelect) return;
 
-        const previousValue = preserveValue
-            ? subDepartmentSelect.value
-            : '';
-
-        const selectedDepartmentName = (
-            departmentSelect.selectedOptions[0]?.textContent || ''
-        ).trim().toLocaleLowerCase();
+        const previousValue = preserveValue ? subDepartmentSelect.value : '';
+        const selectedDepartmentName = (departmentSelect.selectedOptions[0]?.textContent || '').trim().toLocaleLowerCase();
 
         let hasOptions = false;
 
         [...subDepartmentSelect.options].forEach(option => {
-
             if (!option.value) {
                 option.hidden = false;
                 return;
             }
 
-            const optionDepartment = (
-                option.dataset.departmentName || ''
-            ).trim().toLocaleLowerCase();
-
-            const matched = (
-                optionDepartment === selectedDepartmentName
-            );
+            const optionDepartment = (option.dataset.departmentName || '').trim().toLocaleLowerCase();
+            const matched = (optionDepartment === selectedDepartmentName);
 
             option.hidden = !matched;
-
             if (matched) hasOptions = true;
         });
 
         subDepartmentSelect.disabled = !hasOptions;
+        subDepartmentSelect.options[0].textContent = hasOptions ? 'Select sub department' : 'No sub departments available';
 
-        subDepartmentSelect.options[0].textContent = hasOptions
-            ? 'Select sub department'
-            : 'No sub departments available';
-
-        if (
-            preserveValue &&
-            previousValue &&
-            [...subDepartmentSelect.options].some(
-                option => option.value === previousValue && !option.hidden
-            )
-        ) {
+        if (preserveValue && previousValue && [...subDepartmentSelect.options].some(option => option.value === previousValue && !option.hidden)) {
             subDepartmentSelect.value = previousValue;
         } else {
             subDepartmentSelect.value = '';
@@ -1074,11 +1051,10 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ==================================================
-    // CREATE QUESTION CARD
+    // CREATE QUESTION CARD (UPDATED FOR WRITTEN TYPE)
     // ==================================================
 
     function addQuestion(existing = null) {
-
         questionCounter++;
 
         const number = questionCounter;
@@ -1088,7 +1064,7 @@ document.addEventListener('DOMContentLoaded', function () {
         card.dataset.question = number;
 
         const letters = ['A', 'B', 'C', 'D'];
-
+        const questionType = existing?.question_type || 'multiple_choice';
         const options = existing?.options || ['', '', '', ''];
         const correct = Number(existing?.correct_option ?? 0);
 
@@ -1108,6 +1084,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 </button>
             </div>
 
+            <!-- Question Type Selector -->
+            <div class="question-type-wrapper">
+                <label>Question Type <span style="color: var(--exam-danger);">*</span></label>
+                <select class="question-type-select">
+                    <option value="multiple_choice" ${questionType === 'multiple_choice' ? 'selected' : ''}>
+                        Multiple Choice
+                    </option>
+                    <option value="written" ${questionType === 'written' ? 'selected' : ''}>
+                        Written (Subjective)
+                    </option>
+                </select>
+            </div>
+
             <div class="field">
                 <label>Question <span>*</span></label>
                 <textarea
@@ -1117,7 +1106,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 ></textarea>
             </div>
 
-            <div class="options-grid">
+            <!-- Multiple Choice Options -->
+            <div class="options-grid" style="display: ${questionType === 'multiple_choice' ? 'grid' : 'none'};">
                 ${letters.map((letter, index) => `
                     <div class="field">
                         <label>Option ${letter} <span>*</span></label>
@@ -1143,27 +1133,65 @@ document.addEventListener('DOMContentLoaded', function () {
                 `).join('')}
             </div>
 
-            <p class="hint">
+            <!-- Multiple Choice Hint -->
+            <p class="hint mcq-hint" style="display: ${questionType === 'multiple_choice' ? 'flex' : 'none'};">
                 <i class="fa-solid fa-circle-check"></i>
                 Select the radio button beside the correct answer.
             </p>
+
+            <!-- Written Answer Hint -->
+            <div class="written-answer-hint" style="display: ${questionType === 'written' ? 'flex' : 'none'};">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>Candidates will type their answer. No options or correct answer needed for written questions.</span>
+            </div>
         `;
 
-        card.querySelector('.question-text').value =
-            existing?.question || '';
+        // Set existing values
+        card.querySelector('.question-text').value = existing?.question || '';
 
         card.querySelectorAll('.option-text').forEach((input, index) => {
             input.value = options[index] || '';
         });
 
-        card.querySelector('.remove-question-btn').addEventListener(
-            'click',
-            function () {
-                card.remove();
-                renumberQuestions();
-                saveDraft();
+        // Setup type switching logic
+        const typeSelect = card.querySelector('.question-type-select');
+        const optionsGrid = card.querySelector('.options-grid');
+        const mcqHint = card.querySelector('.mcq-hint');
+        const writtenHint = card.querySelector('.written-answer-hint');
+        const radioInputs = card.querySelectorAll('input[type="radio"]');
+        const optionTexts = card.querySelectorAll('.option-text');
+
+        function updateQuestionTypeUI(type) {
+            const isMCQ = type === 'multiple_choice';
+
+            optionsGrid.style.display = isMCQ ? 'grid' : 'none';
+            mcqHint.style.display = isMCQ ? 'flex' : 'none';
+            writtenHint.style.display = isMCQ ? 'none' : 'flex';
+
+            // Toggle required attributes
+            radioInputs.forEach(r => r.required = isMCQ);
+            optionTexts.forEach(o => o.required = isMCQ);
+
+            // Clear MCQ data when switching to written
+            if (!isMCQ) {
+                radioInputs.forEach(r => r.checked = false);
+                optionTexts.forEach(o => o.value = '');
             }
-        );
+        }
+
+        typeSelect.addEventListener('change', function () {
+            updateQuestionTypeUI(this.value);
+            saveDraft();
+        });
+
+        // Initialize UI state
+        updateQuestionTypeUI(questionType);
+
+        card.querySelector('.remove-question-btn').addEventListener('click', function () {
+            card.remove();
+            renumberQuestions();
+            saveDraft();
+        });
 
         card.addEventListener('input', saveDraft);
         card.addEventListener('change', saveDraft);
@@ -1176,56 +1204,48 @@ document.addEventListener('DOMContentLoaded', function () {
     // ==================================================
 
     function renumberQuestions() {
-
-        document.querySelectorAll('.question-card').forEach(
-            (card, index) => {
-
-                card.querySelector('.question-number').innerHTML = `
-                    <i class="fa-solid fa-hashtag"></i>
-                    Question ${index + 1}
-                `;
-            }
-        );
+        document.querySelectorAll('.question-card').forEach((card, index) => {
+            card.querySelector('.question-number').innerHTML = `
+                <i class="fa-solid fa-hashtag"></i>
+                Question ${index + 1}
+            `;
+        });
     }
 
     // ==================================================
     // ADD QUESTION BUTTON
     // ==================================================
 
-    document.getElementById('addQuestionBtn').addEventListener(
-        'click',
-        function () {
-            addQuestion();
-            saveDraft();
-        }
-    );
+    document.getElementById('addQuestionBtn').addEventListener('click', function () {
+        addQuestion();
+        saveDraft();
+    });
 
     // ==================================================
     // COLLECT FORM DATA
     // ==================================================
 
     function collectDraft() {
-
         const questions = [];
 
         document.querySelectorAll('.question-card').forEach(card => {
-
+            const questionType = card.querySelector('.question-type-select').value;
             const question = card.querySelector('.question-text').value;
 
-            const options = [
-                ...card.querySelectorAll('.option-text')
-            ].map(input => input.value);
+            let options = [];
+            let correctOption = null;
 
-            const correct = card.querySelector(
-                'input[type="radio"]:checked'
-            );
+            if (questionType === 'multiple_choice') {
+                options = [...card.querySelectorAll('.option-text')].map(input => input.value);
+                const correct = card.querySelector('input[type="radio"]:checked');
+                correctOption = correct ? Number(correct.value) : null;
+            }
 
             questions.push({
+                question_type: questionType,
                 question: question,
                 options: options,
-                correct_option: correct
-                    ? Number(correct.value)
-                    : null
+                correct_option: correctOption
             });
         });
 
@@ -1244,12 +1264,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // ==================================================
 
     function saveDraft() {
-
         try {
-            sessionStorage.setItem(
-                DRAFT_KEY,
-                JSON.stringify(collectDraft())
-            );
+            sessionStorage.setItem(DRAFT_KEY, JSON.stringify(collectDraft()));
         } catch (error) {
             console.warn('Unable to save exam draft:', error);
         }
@@ -1260,24 +1276,18 @@ document.addEventListener('DOMContentLoaded', function () {
     // ==================================================
 
     function restoreDraft() {
-
         let draft;
 
         try {
             const stored = sessionStorage.getItem(DRAFT_KEY);
-
             if (!stored) return false;
 
             draft = JSON.parse(stored);
 
-            if (
-                !draft.savedAt ||
-                Date.now() - draft.savedAt > DRAFT_LIFETIME
-            ) {
+            if (!draft.savedAt || Date.now() - draft.savedAt > DRAFT_LIFETIME) {
                 sessionStorage.removeItem(DRAFT_KEY);
                 return false;
             }
-
         } catch (error) {
             sessionStorage.removeItem(DRAFT_KEY);
             return false;
@@ -1291,9 +1301,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (draft.sub_department) {
             const matchingOption = [...subDepartmentSelect.options].find(
-                option =>
-                    option.value === draft.sub_department &&
-                    !option.hidden
+                option => option.value === draft.sub_department && !option.hidden
             );
 
             if (matchingOption) {
@@ -1301,11 +1309,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        document.getElementById('examTitle').value =
-            draft.exam_title || '';
-
-        document.getElementById('examDescription').value =
-            draft.description || '';
+        document.getElementById('examTitle').value = draft.exam_title || '';
+        document.getElementById('examDescription').value = draft.description || '';
 
         questionsContainer.innerHTML = '';
         questionCounter = 0;
@@ -1317,7 +1322,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         renumberQuestions();
-
         return true;
     }
 
@@ -1331,7 +1335,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const navigation = performance.getEntriesByType('navigation')[0];
     const isRefresh = navigation && navigation.type === 'reload';
 
-    // Clear draft after successful creation OR manual refresh
     if (examCreated || isRefresh) {
         sessionStorage.removeItem(DRAFT_KEY);
     }
@@ -1356,94 +1359,58 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ==================================================
-    // FORM SUBMISSION
+    // FORM SUBMISSION (UPDATED VALIDATION)
     // ==================================================
 
     form.addEventListener('submit', function (e) {
-
         if (isSubmitting) {
             e.preventDefault();
             return;
         }
 
-        // ----------------------------------------------
-        // VALIDATE SUB DEPARTMENT
-        // ----------------------------------------------
-
-        if (
-            !subDepartmentSelect ||
-            subDepartmentSelect.disabled ||
-            !subDepartmentSelect.value
-        ) {
+        // Validate Sub Department
+        if (!subDepartmentSelect || subDepartmentSelect.disabled || !subDepartmentSelect.value) {
             e.preventDefault();
-
             alert('Please select a valid Sub Department.');
-
             subDepartmentSelect?.focus();
-
             return;
         }
 
-        // ----------------------------------------------
-        // VALIDATE EXAM TITLE DUPLICATE
-        // ----------------------------------------------
-
+        // Validate Exam Title
         const currentTitle = examTitleInput.value.trim();
 
         if (!currentTitle) {
             e.preventDefault();
-
             alert('Please enter Exam Title.');
-
             examTitleInput.focus();
-
             return;
         }
 
-        // If title has changed or search is still pending,
-        // verify it before allowing submission.
-        if (
-            lastCheckedTitle !== currentTitle ||
-            examSearchTimer !== null
-        ) {
+        if (lastCheckedTitle !== currentTitle || examSearchTimer !== null) {
             e.preventDefault();
-
             clearTimeout(examSearchTimer);
-
             examSearchTimer = null;
 
             checkExamTitle().then(() => {
-
                 if (!isDuplicateExamTitle && lastCheckedTitle === currentTitle) {
                     form.requestSubmit();
                 } else if (isDuplicateExamTitle) {
                     examTitleInput.focus();
                 }
-
             });
 
             return;
         }
 
         if (isDuplicateExamTitle) {
-
             e.preventDefault();
-
-            alert(
-                'This Exam Title already exists. Please use another title.'
-            );
-
+            alert('This Exam Title already exists. Please use another title.');
             examTitleInput.focus();
-
             return;
         }
-        // ----------------------------------------------
-        // VALIDATE AT LEAST ONE QUESTION
-        // ----------------------------------------------
 
-        const cards = [
-            ...document.querySelectorAll('.question-card')
-        ];
+        // Validate at least one question
+        const cards = [...document.querySelectorAll('.question-card')];
 
         if (!cards.length) {
             e.preventDefault();
@@ -1451,76 +1418,58 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // ----------------------------------------------
-        // VALIDATE QUESTIONS AND OPTIONS
-        // ----------------------------------------------
-
+        // Validate questions and options (UPDATED FOR QUESTION TYPE)
         const questions = [];
 
         for (let index = 0; index < cards.length; index++) {
-
             const card = cards[index];
+            const questionType = card.querySelector('.question-type-select').value;
+            const question = card.querySelector('.question-text').value.trim();
 
-            const question = card.querySelector(
-                '.question-text'
-            ).value.trim();
-
-            const options = [
-                ...card.querySelectorAll('.option-text')
-            ].map(input => input.value.trim());
-
-            const correct = card.querySelector(
-                'input[type="radio"]:checked'
-            );
-
-            if (
-                !question ||
-                options.length !== 4 ||
-                options.some(option => !option) ||
-                !correct
-            ) {
+            if (!question) {
                 e.preventDefault();
-
-                alert(
-                    `Please complete Question ${index + 1}, all four options, and select its correct answer.`
-                );
-
-                card.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'center'
-                });
-
+                alert(`Please enter Question ${index + 1}.`);
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
             }
 
-            questions.push({
-                question: question,
-                options: options,
-                correct_option: Number(correct.value)
-            });
+            if (questionType === 'multiple_choice') {
+                const options = [...card.querySelectorAll('.option-text')].map(input => input.value.trim());
+                const correct = card.querySelector('input[type="radio"]:checked');
+
+                if (options.length !== 4 || options.some(option => !option) || !correct) {
+                    e.preventDefault();
+                    alert(`Please complete Question ${index + 1}, all four options, and select its correct answer.`);
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                }
+
+                questions.push({
+                    question_type: 'multiple_choice',
+                    question: question,
+                    options: options,
+                    correct_option: Number(correct.value)
+                });
+            } else {
+                // Written question
+                questions.push({
+                    question_type: 'written',
+                    question: question,
+                    options: [],
+                    correct_option: null
+                });
+            }
         }
 
-        // ----------------------------------------------
-        // PREPARE JSON
-        // ----------------------------------------------
-
+        // Prepare JSON
         questionsJson.value = JSON.stringify(questions);
 
-        // ----------------------------------------------
-        // SAVE CURRENT DATA BEFORE POST
-        // If server redirects after an error, restore it.
-        // ----------------------------------------------
-
+        // Save current data before POST
         saveDraft();
 
-        // ----------------------------------------------
-        // LOCK SUBMISSION
-        // ----------------------------------------------
-
+        // Lock submission
         isSubmitting = true;
-
         saveButton.disabled = true;
-
         saveButton.innerHTML = `
             <i class="fa-solid fa-spinner fa-spin"></i>
             <span>Saving Question Bank...</span>
@@ -1528,6 +1477,5 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
 });
-
 </script>
 {% endblock %}

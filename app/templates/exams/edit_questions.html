@@ -326,6 +326,67 @@
     background: #fcfcff;
 }
 
+/* Question Type Selector */
+.question-type-wrapper {
+    margin-bottom: 18px;
+}
+
+.question-type-wrapper label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #424760;
+    margin-bottom: 8px;
+}
+
+.question-type-select {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 13px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--exam-text);
+    background: #fbfbfe;
+    border: 1px solid #e7e8f0;
+    border-radius: 10px;
+    outline: none;
+    cursor: pointer;
+    transition: var(--exam-transition);
+}
+
+.question-type-select:hover {
+    border-color: #d1d0ed;
+    background: #fff;
+}
+
+.question-type-select:focus {
+    border-color: var(--exam-primary);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(99,91,219,.09);
+}
+
+/* Written answer hint */
+.written-answer-hint {
+    display: none;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 8px;
+    padding: 13px 15px;
+    border-radius: 10px;
+    background: #f0f9f5;
+    border: 1px solid #d1f0e2;
+    color: #157a5b;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.written-answer-hint i {
+    margin-top: 2px;
+    color: #159b75;
+    font-size: 14px;
+}
+
 /* Options */
 .options-grid {
     display: grid;
@@ -656,7 +717,7 @@
             <h2 class="intro-title">Update Your Question Bank</h2>
 
             <p class="intro-description">
-                Review and update your examination details and multiple-choice questions.
+                Review and update your examination details and questions (multiple-choice or written).
             </p>
         </div>
 
@@ -722,7 +783,9 @@
                         disabled
                         data-original-value="{{ exam_set.sub_department or '' }}">
 
-                        <option value="{{ exam_set.sub_department or '' }}" selected>
+                        <option
+                            value="{{ exam_set.sub_department or '' }}"
+                            selected>
                             {{ exam_set.sub_department or 'No sub department' }}
                         </option>
 
@@ -795,8 +858,8 @@
 
             <p class="hint">
                 <i class="fa-solid fa-circle-info"></i>
-                Each question must contain four options and exactly one correct answer.
-                Select the radio button beside the correct answer.
+                Multiple-choice questions require four options and one correct answer.
+                Written questions allow candidates to type their answers.
             </p>
 
         </section>
@@ -867,7 +930,7 @@ let questionCounter = 0;
 
 
 // ==================================================
-// 3. ADD QUESTION
+// 3. ADD QUESTION (UPDATED FOR WRITTEN TYPE)
 // ==================================================
 
 function addQuestion(existing = null) {
@@ -878,6 +941,9 @@ function addQuestion(existing = null) {
     const card = document.createElement('div');
 
     card.className = 'question-card';
+
+    // Handle existing question type
+    const questionType = existing?.question_type || 'multiple_choice';
 
     const options = Array.isArray(existing?.options)
         ? existing.options
@@ -909,6 +975,19 @@ function addQuestion(existing = null) {
 
         </div>
 
+        <!-- Question Type Selector -->
+        <div class="question-type-wrapper">
+            <label>Question Type <span style="color: var(--exam-danger);">*</span></label>
+            <select class="question-type-select">
+                <option value="multiple_choice" ${questionType === 'multiple_choice' ? 'selected' : ''}>
+                    Multiple Choice
+                </option>
+                <option value="written" ${questionType === 'written' ? 'selected' : ''}>
+                    Written (Subjective)
+                </option>
+            </select>
+        </div>
+
         <div class="field">
             <label>Question <span>*</span></label>
 
@@ -918,7 +997,8 @@ function addQuestion(existing = null) {
                 placeholder="Type your question here..."></textarea>
         </div>
 
-        <div class="options-grid">
+        <!-- Multiple Choice Options -->
+        <div class="options-grid" style="display: ${questionType === 'multiple_choice' ? 'grid' : 'none'};">
 
             ${['A', 'B', 'C', 'D'].map((letter, i) => `
                 <div class="field">
@@ -947,12 +1027,20 @@ function addQuestion(existing = null) {
 
         </div>
 
-        <p class="hint">
+        <!-- Multiple Choice Hint -->
+        <p class="hint mcq-hint" style="display: ${questionType === 'multiple_choice' ? 'flex' : 'none'};">
             <i class="fa-solid fa-circle-check"></i>
             Select the radio button beside the correct answer.
         </p>
+
+        <!-- Written Answer Hint -->
+        <div class="written-answer-hint" style="display: ${questionType === 'written' ? 'flex' : 'none'};">
+            <i class="fa-solid fa-pen-to-square"></i>
+            <span>Candidates will type their answer. No options or correct answer needed for written questions.</span>
+        </div>
     `;
 
+    // Set existing values
     card.querySelector('.question-text').value =
         existing?.question || '';
 
@@ -967,6 +1055,39 @@ function addQuestion(existing = null) {
             : (option || '');
 
     });
+
+    // Setup type switching logic
+    const typeSelect = card.querySelector('.question-type-select');
+    const optionsGrid = card.querySelector('.options-grid');
+    const mcqHint = card.querySelector('.mcq-hint');
+    const writtenHint = card.querySelector('.written-answer-hint');
+    const radioInputs = card.querySelectorAll('input[type="radio"]');
+    const optionTexts = card.querySelectorAll('.option-text');
+
+    function updateQuestionTypeUI(type) {
+        const isMCQ = type === 'multiple_choice';
+
+        optionsGrid.style.display = isMCQ ? 'grid' : 'none';
+        mcqHint.style.display = isMCQ ? 'flex' : 'none';
+        writtenHint.style.display = isMCQ ? 'none' : 'flex';
+
+        // Toggle required attributes
+        radioInputs.forEach(r => r.required = isMCQ);
+        optionTexts.forEach(o => o.required = isMCQ);
+
+        // Clear MCQ data when switching to written
+        if (!isMCQ) {
+            radioInputs.forEach(r => r.checked = false);
+            optionTexts.forEach(o => o.value = '');
+        }
+    }
+
+    typeSelect.addEventListener('change', function () {
+        updateQuestionTypeUI(this.value);
+    });
+
+    // Initialize UI state
+    updateQuestionTypeUI(questionType);
 
     document.getElementById('questionsContainer').appendChild(card);
 }
@@ -1033,6 +1154,7 @@ if (Array.isArray(existingQuestions) && existingQuestions.length > 0) {
     existingQuestions.forEach(q => {
 
         addQuestion({
+            question_type: q.question_type || 'multiple_choice',
             question: q.question_text || '',
             options: q.options || [],
             correct_option: q.correct_option ?? 0
@@ -1048,7 +1170,7 @@ if (Array.isArray(existingQuestions) && existingQuestions.length > 0) {
 
 
 // ==================================================
-// 7. FORM VALIDATION & SUBMISSION
+// 7. FORM VALIDATION & SUBMISSION (UPDATED)
 // ==================================================
 
 const questionForm = document.getElementById('questionForm');
@@ -1067,18 +1189,14 @@ questionForm.addEventListener('submit', function (e) {
     }
 
     // Validate Sub Department
-    // Keep the original validation unchanged.
-    if (
-        !subDepartmentSelect ||
-        subDepartmentSelect.disabled ||
-        !subDepartmentSelect.value
-    ) {
+    // The field is locked, so use the original saved value.
+    const selectedSubDepartment = originalSubDepartment.trim();
+
+    if (!selectedSubDepartment) {
 
         e.preventDefault();
 
-        alert('Please select a valid Sub Department.');
-
-        subDepartmentSelect?.focus();
+        alert('This exam does not have a valid Sub Department.');
 
         return;
     }
@@ -1101,40 +1219,53 @@ questionForm.addEventListener('submit', function (e) {
 
     for (const card of cards) {
 
-        const question = card.querySelector(
-            '.question-text'
-        ).value.trim();
+        const questionType = card.querySelector('.question-type-select').value;
+        const question = card.querySelector('.question-text').value.trim();
 
-        const options = [
-            ...card.querySelectorAll('.option-text')
-        ].map(input => input.value.trim());
-
-        const correct = card.querySelector(
-            'input[type="radio"]:checked'
-        );
-
-        if (
-            !question ||
-            options.length !== 4 ||
-            options.some(option => !option) ||
-            !correct
-        ) {
-
+        if (!question) {
             e.preventDefault();
-
-            alert(
-                'Please complete every question and all four options, then select one correct answer.'
-            );
-
+            alert('Please enter the question text for all questions.');
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
 
-        questions.push({
-            question: question,
-            options: options,
-            correct_option: parseInt(correct.value, 10)
-        });
+        if (questionType === 'multiple_choice') {
+            const options = [
+                ...card.querySelectorAll('.option-text')
+            ].map(input => input.value.trim());
 
+            const correct = card.querySelector(
+                'input[type="radio"]:checked'
+            );
+
+            if (
+                options.length !== 4 ||
+                options.some(option => !option) ||
+                !correct
+            ) {
+                e.preventDefault();
+                alert(
+                    'Please complete every multiple-choice question with all four options and select one correct answer.'
+                );
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+
+            questions.push({
+                question_type: 'multiple_choice',
+                question: question,
+                options: options,
+                correct_option: parseInt(correct.value, 10)
+            });
+        } else {
+            // Written question
+            questions.push({
+                question_type: 'written',
+                question: question,
+                options: [],
+                correct_option: null
+            });
+        }
     }
 
     // Prepare JSON for Flask

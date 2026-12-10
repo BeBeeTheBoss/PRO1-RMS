@@ -141,7 +141,6 @@ def _finalize_assignment(conn, cur, assignment):
         assignment.get("answers")
     ) or {}
 
-    # Determine final status
     final_status = (
         "expired"
         if _assignment_expired(assignment)
@@ -150,35 +149,82 @@ def _finalize_assignment(conn, cur, assignment):
 
     correct = 0
     wrong = 0
-    total_points = Decimal("0")
+
+    total_mcq_points = Decimal("0")
     earned_points = Decimal("0")
+
+    # =========================================
+    # MCQ ONLY SCORING
+    # =========================================
 
     for index, question in enumerate(snapshot):
 
-        total_points += Decimal(
-            str(question.get("points", 1))
+        q_type = (
+            question.get("question_type")
+            or "multiple_choice"
         )
 
+        # Written questions are not scored
+        if q_type == "written":
+            continue
+
+        # Only MCQ questions are counted
+        if q_type != "multiple_choice":
+            continue
+
+        try:
+            points = Decimal(
+                str(question.get("points", 0))
+            )
+        except Exception:
+            points = Decimal("0")
+
+        if points < 0:
+            points = Decimal("0")
+
+        total_mcq_points += points
+
         chosen = answers.get(str(index))
+        correct_option = question.get("correct_option")
+
+        is_correct = False
 
         if (
             chosen is not None
-            and str(chosen) == str(
-                question.get("correct_option")
-            )
+            and correct_option is not None
         ):
+            try:
+                is_correct = (
+                    int(chosen) == int(correct_option)
+                    and not isinstance(chosen, bool)
+                )
+            except (ValueError, TypeError):
+                is_correct = False
+
+        if is_correct:
             correct += 1
-            earned_points += Decimal(
-                str(question.get("points", 1))
-            )
+            earned_points += points
         else:
             wrong += 1
 
-    score = (
-        earned_points / total_points * Decimal("100")
-        if total_points
-        else Decimal("0")
-    )
+    # =========================================
+    # CALCULATE SCORE
+    # =========================================
+
+    if total_mcq_points > 0:
+
+        score = (
+            earned_points / total_mcq_points
+        ) * Decimal("100")
+
+    else:
+        score = Decimal("0")
+
+    score = score.quantize(Decimal("0.01"))
+
+    # =========================================
+    # SAVE FINAL RESULT
+    # =========================================
 
     cur.execute("""
         UPDATE exam_assignments
@@ -186,10 +232,13 @@ def _finalize_assignment(conn, cur, assignment):
         SET
             status = %s,
             submitted_at = NOW(),
+
             correct_answers = %s,
             wrong_answers = %s,
+
             score = %s,
             total_points = %s,
+
             updated_at = NOW()
 
         WHERE id = %s
@@ -201,8 +250,8 @@ def _finalize_assignment(conn, cur, assignment):
         final_status,
         correct,
         wrong,
-        score.quantize(Decimal("0.01")),
-        total_points,
+        score,
+        total_mcq_points,
         assignment["id"]
     ))
 
@@ -250,76 +299,82 @@ def _get_assignment_start_status(cur, assignment_id):
     return bool(schedule["can_start"]), schedule["interview_start_at"]
 
 
+
 def _load_exam_sets(cur, department_id=None):
 
-    if department_id:
+    # =========================================
+    # GET DEPARTMENT NAME FROM ID
+    # =========================================
+
+    department_name = None
+
+    if department_id is not None:
 
         cur.execute("""
-            SELECT
-                es.*,
-                d.name AS department_name,
-                sd.sub_department_name,
-                COUNT(eq.id)::int AS question_count
-
-            FROM exam_sets es
-
-            JOIN departments d
-                ON d.id = es.department_id
-
-            JOIN sub_departments sd
-                ON sd.id = es.sub_department_id
-
-            LEFT JOIN exam_questions eq
-                ON eq.exam_set_id = es.id
-
-            WHERE es.deleted_at IS NULL
-              AND es.department_id = %s
-              AND sd.is_active = TRUE
-              AND sd.deleted_at IS NULL
-
-            GROUP BY
-                es.id,
-                d.name,
-                sd.sub_department_name
-
-            ORDER BY
-                es.created_at DESC
-
+            SELECT name
+            FROM departments
+            WHERE id = %s
+            LIMIT 1
         """, (department_id,))
 
-    else:
+        department = cur.fetchone()
 
-        cur.execute("""
-            SELECT
-                es.*,
-                d.name AS department_name,
-                sd.sub_department_name,
-                COUNT(eq.id)::int AS question_count
+        if not department:
+            return []
 
-            FROM exam_sets es
+        department_name = department["name"]
 
-            JOIN departments d
-                ON d.id = es.department_id
+    # =========================================
+    # LOAD EXAM SETS
+    # Department Name based matching
+    # =========================================
 
-            JOIN sub_departments sd
-                ON sd.id = es.sub_department_id
+    cur.execute("""
+        SELECT
+            es.*,
 
-            LEFT JOIN exam_questions eq
-                ON eq.exam_set_id = es.id
+            d.name AS department_name,
 
-            WHERE es.deleted_at IS NULL
-              AND sd.is_active = TRUE
-              AND sd.deleted_at IS NULL
+            sd.sub_department_name,
 
-            GROUP BY
-                es.id,
-                d.name,
-                sd.sub_department_name
+            COUNT(eq.id)::int AS question_count
 
-            ORDER BY
-                es.created_at DESC
+        FROM exam_sets es
 
-        """)
+        JOIN departments d
+            ON d.id = es.department_id
+
+        JOIN sub_departments sd
+            ON sd.id = es.sub_department_id
+           AND sd.department_id = es.department_id
+
+        LEFT JOIN exam_questions eq
+            ON eq.exam_set_id = es.id
+
+        WHERE es.deleted_at IS NULL
+          AND es.is_active = TRUE
+
+          AND sd.is_active = TRUE
+          AND sd.deleted_at IS NULL
+
+          AND (
+              %s IS NULL
+              OR LOWER(TRIM(d.name)) =
+                 LOWER(TRIM(%s))
+          )
+
+        GROUP BY
+            es.id,
+            d.name,
+            sd.sub_department_name
+
+        ORDER BY
+            es.created_at DESC
+
+    """, (
+        department_name,
+        department_name
+    ))
 
     return cur.fetchall()
 
@@ -354,8 +409,18 @@ def exam_list():
         # SEARCH CONDITIONS
         # --------------------------------------------------
         where_conditions = """
-            WHERE es.deleted_at IS NULL 
-              AND (%s IS NULL OR es.department_id = %s)
+            WHERE es.deleted_at IS NULL
+              AND (
+                  %s IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM departments scope_dept
+                      WHERE scope_dept.id = %s
+                        AND scope_dept.is_active = TRUE
+                        AND LOWER(TRIM(scope_dept.name))
+                            = LOWER(TRIM(d.name))
+                  )
+              )
               AND (
                   %s = ''
                   OR es.exam_title ILIKE %s
@@ -379,20 +444,14 @@ def exam_list():
         cur.execute(f"""
             SELECT COUNT(DISTINCT es.id)::int AS total
             FROM exam_sets es
-            JOIN departments d ON d.id = es.department_id
+            JOIN departments d
+                ON d.id = es.department_id
             {where_conditions}
         """, query_params)
 
         count_row = cur.fetchone()
 
-        if count_row:
-            total_records = (
-                count_row["total"]
-                if isinstance(count_row, dict)
-                else count_row[0]
-            )
-        else:
-            total_records = 0
+        total_records = count_row["total"] if count_row else 0
 
         # --------------------------------------------------
         # 2. CALCULATE TOTAL PAGES
@@ -402,20 +461,22 @@ def exam_list():
             (total_records + PER_PAGE - 1) // PER_PAGE
         )
 
-        # Prevent invalid page number
         page = min(page, total_pages)
-
         offset = (page - 1) * PER_PAGE
 
         # --------------------------------------------------
         # 3. GET PAGINATED EXAM SETS
         # --------------------------------------------------
         cur.execute(f"""
-            SELECT es.*, d.name AS department_name,
-                   COUNT(eq.id)::int AS question_count
+            SELECT
+                es.*,
+                d.name AS department_name,
+                COUNT(eq.id)::int AS question_count
             FROM exam_sets es
-            JOIN departments d ON d.id = es.department_id
-            LEFT JOIN exam_questions eq ON eq.exam_set_id = es.id
+            JOIN departments d
+                ON d.id = es.department_id
+            LEFT JOIN exam_questions eq
+                ON eq.exam_set_id = es.id
             {where_conditions}
             GROUP BY es.id, d.name
             ORDER BY es.created_at DESC
@@ -441,11 +502,7 @@ def exam_list():
         return render_template(
             "exams/manage_questions.html",
             exam_sets=sets,
-
-            # Existing search
             search=search,
-
-            # Pagination
             page=page,
             per_page=PER_PAGE,
             total_records=total_records,
@@ -477,10 +534,7 @@ def exam_create():
 
         # -------------------------------------------------
         # 1. LOAD UNIQUE DEPARTMENT NAMES
-        # Same department name across different branches
-        # appears once.
         # -------------------------------------------------
-
         if dept_scope:
             cur.execute("""
                 SELECT
@@ -510,9 +564,7 @@ def exam_create():
 
         # -------------------------------------------------
         # 2. LOAD ACTIVE SUB DEPARTMENTS
-        # Use the canonical department ID.
         # -------------------------------------------------
-
         department_names = [
             (d["name"] or "").strip().casefold()
             for d in departments
@@ -552,7 +604,6 @@ def exam_create():
         # -------------------------------------------------
         # 3. POST REQUEST
         # -------------------------------------------------
-
         if request.method == "POST":
 
             selected_department_id = request.form.get(
@@ -560,7 +611,6 @@ def exam_create():
                 type=int
             )
 
-            # Receive Sub Department ID instead of name
             sub_department_id = request.form.get(
                 "sub_department",
                 type=int
@@ -587,7 +637,6 @@ def exam_create():
             # -------------------------------------------------
             # 4. GET SELECTED DEPARTMENT
             # -------------------------------------------------
-
             selected_department = None
 
             if selected_department_id:
@@ -603,7 +652,6 @@ def exam_create():
             # -------------------------------------------------
             # 5. BASIC VALIDATION
             # -------------------------------------------------
-
             if (
                 not selected_department_id
                 or not sub_department_id
@@ -642,9 +690,7 @@ def exam_create():
 
                 # -------------------------------------------------
                 # 6. RESOLVE CANONICAL DEPARTMENT
-                # Same department name across branches is shared.
                 # -------------------------------------------------
-
                 cur.execute("""
                     SELECT
                         MIN(d.id) AS id,
@@ -673,7 +719,6 @@ def exam_create():
                     # -------------------------------------------------
                     # 7. DEPARTMENT HEAD PERMISSION VALIDATION
                     # -------------------------------------------------
-
                     if dept_scope:
                         cur.execute("""
                             SELECT name
@@ -697,9 +742,7 @@ def exam_create():
 
                     # -------------------------------------------------
                     # 8. VALIDATE SUB DEPARTMENT
-                    # Must belong to the canonical department ID.
                     # -------------------------------------------------
-
                     cur.execute("""
                         SELECT
                             sd.id,
@@ -735,10 +778,7 @@ def exam_create():
 
                         # -------------------------------------------------
                         # 9. DUPLICATE EXAM TITLE VALIDATION
-                        # Only Exam Title must be unique.
-                        # Department and Sub Department are ignored.
                         # -------------------------------------------------
-
                         cur.execute("""
                             SELECT EXISTS (
                                 SELECT 1
@@ -762,9 +802,8 @@ def exam_create():
                         else:
 
                             # -------------------------------------------------
-                            # 10. QUESTION VALIDATION
+                            # 10. QUESTION VALIDATION (UPDATED FOR WRITTEN)
                             # -------------------------------------------------
-
                             cleaned = []
                             invalid = False
 
@@ -778,42 +817,64 @@ def exam_create():
                                     q.get("question") or ""
                                 ).strip()
 
-                                options = q.get("options")
-                                correct = q.get("correct_option")
+                                # မေးခွန်းအမျိုးအစား ယူမယ် (မပါရင် multiple_choice လို့ သတ်မှတ်)
+                                q_type = q.get("question_type") or "multiple_choice"
 
-                                if (
-                                    not question_text
-                                    or not isinstance(options, list)
-                                    or len(options) != 4
-                                    or any(
-                                        not isinstance(option, str)
-                                        or not option.strip()
-                                        for option in options
-                                    )
-                                    or not isinstance(correct, int)
-                                    or isinstance(correct, bool)
-                                    or correct not in range(4)
-                                ):
+                                if not question_text:
                                     invalid = True
                                     break
 
-                                cleaned.append({
-                                    "question": question_text,
-                                    "options": [
-                                        {
-                                            "label": "ABCD"[i],
-                                            "text": options[i].strip()
-                                        }
-                                        for i in range(4)
-                                    ],
-                                    "correct_option": correct,
-                                    "points": 1
-                                })
+                                if q_type == "multiple_choice":
+                                    options = q.get("options")
+                                    correct = q.get("correct_option")
+
+                                    if (
+                                        not isinstance(options, list)
+                                        or len(options) != 4
+                                        or any(
+                                            not isinstance(option, str)
+                                            or not option.strip()
+                                            for option in options
+                                        )
+                                        or not isinstance(correct, int)
+                                        or isinstance(correct, bool)
+                                        or correct not in range(4)
+                                    ):
+                                        invalid = True
+                                        break
+
+                                    cleaned.append({
+                                        "question_type": "multiple_choice",
+                                        "question": question_text,
+                                        "options": [
+                                            {
+                                                "label": "ABCD"[i],
+                                                "text": options[i].strip()
+                                            }
+                                            for i in range(4)
+                                        ],
+                                        "correct_option": correct,
+                                        "points": 1
+                                    })
+
+                                elif q_type == "written":
+                                    # Written အတွက် options နဲ့ correct_option မလိုပါ
+                                    cleaned.append({
+                                        "question_type": "written",
+                                        "question": question_text,
+                                        "options": None,
+                                        "correct_option": None,
+                                        "points": 1
+                                    })
+
+                                else:
+                                    invalid = True
+                                    break
 
                             if invalid:
 
                                 flash(
-                                    "Each question needs text, four options and one correct answer.",
+                                    "Invalid question data. Please ensure all fields are correctly filled.",
                                     "error"
                                 )
 
@@ -821,9 +882,7 @@ def exam_create():
 
                                 # -------------------------------------------------
                                 # 11. CREATE EXAM SET
-                                # Save both Sub Department ID and name.
                                 # -------------------------------------------------
-
                                 cur.execute("""
                                     INSERT INTO exam_sets
                                         (
@@ -848,24 +907,25 @@ def exam_create():
                                 exam_set_id = cur.fetchone()["id"]
 
                                 # -------------------------------------------------
-                                # 12. INSERT QUESTIONS
+                                # 12. INSERT QUESTIONS (UPDATED)
                                 # -------------------------------------------------
-
                                 for q in cleaned:
                                     cur.execute("""
                                         INSERT INTO exam_questions
                                             (
                                                 exam_set_id,
+                                                question_type,
                                                 question_text,
                                                 options,
                                                 correct_option,
                                                 points
                                             )
-                                        VALUES (%s, %s, %s, %s, %s)
+                                        VALUES (%s, %s, %s, %s, %s, %s)
                                     """, (
                                         exam_set_id,
+                                        q["question_type"],
                                         q["question"],
-                                        Json(q["options"]),
+                                        Json(q["options"]) if q["options"] is not None else None,
                                         q["correct_option"],
                                         q["points"]
                                     ))
@@ -873,7 +933,6 @@ def exam_create():
                                 # -------------------------------------------------
                                 # 13. COMMIT
                                 # -------------------------------------------------
-
                                 conn.commit()
 
                                 flash(
@@ -891,7 +950,6 @@ def exam_create():
         # -------------------------------------------------
         # 14. RENDER TEMPLATE
         # -------------------------------------------------
-
         return render_template(
             "exams/create_questions.html",
             departments=departments,
@@ -917,6 +975,114 @@ def exam_create():
 
     finally:
         conn.close()
+
+@exam_bp.route('/exams/<int:exam_set_id>/view')
+@super_admin_required  # သို့မဟုတ် သင့် role အလိုက် @login_required ထားပါ
+def exam_view(exam_set_id):
+    # Permission စစ်ဆေးခြင်း (အခြား Route တွေလိုပဲ)
+    denied = _require_exam_role()
+    if denied:
+        return denied
+
+    conn = _db()
+
+    try:
+        cur = _dict_cursor(conn)
+        dept_scope = _scope_department()
+
+        # ==================================================
+        # 1. LOAD EXAM SET (Department Name ပါ တွဲယူမယ်)
+        # ==================================================
+        cur.execute("""
+            SELECT 
+                es.*,
+                d.name AS department_name
+            FROM exam_sets es
+            JOIN departments d ON d.id = es.department_id
+            WHERE es.id = %s
+              AND es.deleted_at IS NULL
+              AND (%s IS NULL OR es.department_id = %s)
+        """, (exam_set_id, dept_scope, dept_scope))
+
+        exam_set = cur.fetchone()
+
+        if not exam_set:
+            abort(404)
+
+        # ==================================================
+        # 2. LOAD QUESTIONS
+        # ==================================================
+        cur.execute("""
+            SELECT 
+                id,
+                question_text,
+                question_type,  -- Database မှာ ဒီ column ထည့်ထားဖို့ လိုပါတယ်
+                options,
+                correct_option,
+                points
+            FROM exam_questions
+            WHERE exam_set_id = %s
+            ORDER BY id ASC
+        """, (exam_set_id,))
+
+        questions = cur.fetchall()
+
+        # ==================================================
+        # 3. PROCESS JSON OPTIONS
+        # ==================================================
+        processed_questions = []
+        for q in questions:
+            # question_type column မရှိသေးရင် default 'multiple_choice' ယူမယ်
+            q_type = q.get('question_type') or 'multiple_choice'
+            
+            # options က JSON string ဖြစ်နေရင် list/dict ပြောင်းမယ်
+            options = q.get('options')
+            if isinstance(options, str):
+                try:
+                    options = json.loads(options)
+                except (ValueError, TypeError):
+                    options = []
+            elif options is None:
+                options = []
+
+            # options က [{label: 'A', text: '...'}, ...] ပုံစံဖြစ်နေရင် text ကို ဆွဲထုတ်မယ်
+            # (Database ထဲမှာ ဘယ်လိုသိမ်းထားလဲဆိုတာပေါ်မူတည်ပြီး ပြင်ညှိပါ)
+            option_texts = []
+            if q_type == 'multiple_choice':
+                for opt in options:
+                    if isinstance(opt, dict):
+                        option_texts.append(opt.get('text', ''))
+                    else:
+                        option_texts.append(str(opt))
+
+            processed_questions.append({
+                'id': q['id'],
+                'question_text': q['question_text'],
+                'question_type': q_type,
+                'options': option_texts,
+                'correct_option': q['correct_option'] if q_type == 'multiple_choice' else None,
+                'points': q['points']
+            })
+
+        # ==================================================
+        # 4. RENDER VIEW TEMPLATE
+        # ==================================================
+        return render_template(
+            'exams/view_questions.html',  # သင့် folder လမ်းကြောင်းအလိုက် ပြင်ပါ
+            exam_set=exam_set,
+            questions=processed_questions,
+            department_name=exam_set['department_name']
+        )
+
+    except HTTPException:
+        raise
+    except Exception:
+        current_app.logger.exception("Exam view failed")
+        flash("Unable to load question bank view.", "error")
+        return redirect(url_for("exam.exam_list"))
+    finally:
+        conn.close()
+
 
 @exam_bp.route("/exams/title-suggestions", methods=["GET"])
 @super_admin_required
@@ -1064,7 +1230,6 @@ def exam_edit(exam_set_id):
 
         # ==================================================
         # 2. LOAD DEPARTMENTS
-        #    Keep existing unique department-name logic.
         # ==================================================
         if dept_scope:
             cur.execute("""
@@ -1096,7 +1261,6 @@ def exam_edit(exam_set_id):
 
         # ==================================================
         # 3. LOAD SUB DEPARTMENTS
-        #    Match by department name.
         # ==================================================
         department_names = [
             (d["name"] or "").strip().casefold()
@@ -1135,6 +1299,8 @@ def exam_edit(exam_set_id):
                 request.form.get("exam_title") or ""
             ).strip()
 
+            # Sub Department ကို hidden input ကနေ ယူမယ်
+            # (Select box က disabled ဖြစ်နေလို့ တန်ဖိုး မပို့ပါဘူး)
             sub_department = (
                 request.form.get("sub_department") or ""
             ).strip()
@@ -1153,55 +1319,77 @@ def exam_edit(exam_set_id):
             # ----------------------------------------------
             # Validate required fields
             # ----------------------------------------------
-            if not title or not sub_department:
+            if not title:
                 flash(
-                    "Exam title and category are required.",
+                    "Exam title is required.",
                     "error"
                 )
-
                 return redirect(
-                    url_for(
-                        "exam.exam_edit",
-                        exam_set_id=exam_set_id
-                    )
+                    url_for("exam.exam_edit", exam_set_id=exam_set_id)
                 )
 
             # ----------------------------------------------
-            # Validate Sub Department
+            # DUPLICATE EXAM TITLE VALIDATION (NEW)
             # ----------------------------------------------
             cur.execute("""
-                SELECT 1
-                FROM public.sub_departments sd
-                JOIN public.departments d
-                    ON d.id = sd.department_id
-                WHERE LOWER(TRIM(d.name)) = LOWER(TRIM((
-                    SELECT name
-                    FROM departments
-                    WHERE id = %s
-                )))
-                  AND LOWER(TRIM(sd.sub_department_name))
-                      = LOWER(TRIM(%s))
-                  AND sd.is_active = TRUE
-                  AND sd.deleted_at IS NULL
-                  AND d.is_active = TRUE
-                LIMIT 1
-            """, (
-                exam_set["department_id"],
-                sub_department
-            ))
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM exam_sets es
+                    WHERE es.deleted_at IS NULL
+                      AND es.id != %s
+                      AND LOWER(TRIM(es.exam_title)) = LOWER(TRIM(%s))
+                ) AS already_exists
+            """, (exam_set_id, title))
 
-            if not cur.fetchone():
+            duplicate = cur.fetchone()
+
+            if duplicate and duplicate["already_exists"]:
                 flash(
-                    "Invalid Sub Department for this Department.",
+                    f'Exam Title "{title}" already exists. Please use another title.',
                     "error"
                 )
-
                 return redirect(
-                    url_for(
-                        "exam.exam_edit",
-                        exam_set_id=exam_set_id
-                    )
+                    url_for("exam.exam_edit", exam_set_id=exam_set_id)
                 )
+
+            # ----------------------------------------------
+            # Validate Sub Department (only if provided)
+            # ----------------------------------------------
+            # ဒီနေရာမှာ sub_department က empty ဖြစ်နေရင် 
+            # လက်ရှိ exam_set ရဲ့ တန်ဖိုးကို ပြန်သုံးမယ်
+            if not sub_department:
+                sub_department = exam_set["sub_department"] or ""
+
+            if sub_department:
+                cur.execute("""
+                    SELECT 1
+                    FROM public.sub_departments sd
+                    JOIN public.departments d
+                        ON d.id = sd.department_id
+                    WHERE LOWER(TRIM(d.name)) = LOWER(TRIM((
+                        SELECT name
+                        FROM departments
+                        WHERE id = %s
+                    )))
+                      AND LOWER(TRIM(sd.sub_department_name))
+                          = LOWER(TRIM(%s))
+                      AND sd.is_active = TRUE
+                      AND sd.deleted_at IS NULL
+                      AND d.is_active = TRUE
+                    LIMIT 1
+                """, (
+                    exam_set["department_id"],
+                    sub_department
+                ))
+
+                if not cur.fetchone():
+                    flash(
+                        "Invalid Sub Department for this Department.",
+                        "error"
+                    )
+                    return redirect(
+                        url_for("exam.exam_edit", exam_set_id=exam_set_id)
+                    )
 
             # ----------------------------------------------
             # Validate questions
@@ -1211,12 +1399,8 @@ def exam_edit(exam_set_id):
                     "Please add at least one question.",
                     "error"
                 )
-
                 return redirect(
-                    url_for(
-                        "exam.exam_edit",
-                        exam_set_id=exam_set_id
-                    )
+                    url_for("exam.exam_edit", exam_set_id=exam_set_id)
                 )
 
             cleaned = []
@@ -1230,45 +1414,71 @@ def exam_edit(exam_set_id):
                     q.get("question") or ""
                 ).strip()
 
-                options = q.get("options") or []
-                correct = q.get("correct_option")
+                q_type = q.get("question_type") or "multiple_choice"
 
-                if (
-                    not question_text
-                    or not isinstance(options, list)
-                    or len(options) != 4
-                    or any(
-                        not isinstance(x, str) or not x.strip()
-                        for x in options
-                    )
-                    or isinstance(correct, bool)
-                    or not isinstance(correct, int)
-                    or correct not in range(4)
-                ):
+                if not question_text:
                     flash(
-                        "Each question needs four options and one correct answer.",
+                        "Question text is required for all questions.",
                         "error"
                     )
-
                     return redirect(
-                        url_for(
-                            "exam.exam_edit",
-                            exam_set_id=exam_set_id
-                        )
+                        url_for("exam.exam_edit", exam_set_id=exam_set_id)
                     )
 
-                cleaned.append({
-                    "question": question_text,
-                    "options": [
-                        {
-                            "label": "ABCD"[i],
-                            "text": options[i].strip()
-                        }
-                        for i in range(4)
-                    ],
-                    "correct_option": correct,
-                    "points": 1
-                })
+                if q_type == "multiple_choice":
+                    options = q.get("options") or []
+                    correct = q.get("correct_option")
+
+                    if (
+                        not isinstance(options, list)
+                        or len(options) != 4
+                        or any(
+                            not isinstance(x, str) or not x.strip()
+                            for x in options
+                        )
+                        or isinstance(correct, bool)
+                        or not isinstance(correct, int)
+                        or correct not in range(4)
+                    ):
+                        flash(
+                            "Each multiple-choice question needs four options and one correct answer.",
+                            "error"
+                        )
+                        return redirect(
+                            url_for("exam.exam_edit", exam_set_id=exam_set_id)
+                        )
+
+                    cleaned.append({
+                        "question_type": "multiple_choice",
+                        "question": question_text,
+                        "options": [
+                            {
+                                "label": "ABCD"[i],
+                                "text": options[i].strip()
+                            }
+                            for i in range(4)
+                        ],
+                        "correct_option": correct,
+                        "points": 1
+                    })
+
+                elif q_type == "written":
+                    cleaned.append({
+                        "question_type": "written",
+                        "question": question_text,
+                        "options": None,
+                        "correct_option": None,
+                        "points": 1
+                    })
+
+                else:
+                    flash(
+                        "Invalid question type detected.",
+                        "error"
+                    )
+                    return redirect(
+                        url_for("exam.exam_edit", exam_set_id=exam_set_id)
+                    )
 
             # ----------------------------------------------
             # Update exam set
@@ -1292,7 +1502,6 @@ def exam_edit(exam_set_id):
 
             # ----------------------------------------------
             # Replace question bank questions.
-            # Existing assignments keep their question_snapshot.
             # ----------------------------------------------
             cur.execute("""
                 DELETE FROM exam_questions
@@ -1304,16 +1513,18 @@ def exam_edit(exam_set_id):
                     INSERT INTO exam_questions
                         (
                             exam_set_id,
+                            question_type,
                             question_text,
                             options,
                             correct_option,
                             points
                         )
-                    VALUES (%s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s)
                 """, (
                     exam_set_id,
+                    q["question_type"],
                     q["question"],
-                    Json(q["options"]),
+                    Json(q["options"]) if q["options"] is not None else None,
                     q["correct_option"],
                     q["points"]
                 ))
@@ -1335,6 +1546,7 @@ def exam_edit(exam_set_id):
         cur.execute("""
             SELECT
                 id,
+                question_type,
                 question_text,
                 options,
                 correct_option,
@@ -1348,6 +1560,8 @@ def exam_edit(exam_set_id):
 
         for q in questions:
             q["options"] = _json_value(q["options"])
+            if not q.get("question_type"):
+                q["question_type"] = "multiple_choice"
 
         # ==================================================
         # 6. RENDER EDIT PAGE
@@ -1377,7 +1591,8 @@ def exam_edit(exam_set_id):
         )
 
     finally:
-        conn.close()
+        conn.close()    
+
 
 @exam_bp.route("/exams/<int:exam_set_id>/delete", methods=["POST"])
 @super_admin_required
@@ -1499,6 +1714,7 @@ def exam_toggle(exam_set_id):
     return redirect(url_for("exam.exam_list"))
 
 
+
 @exam_bp.route("/exams/assign", methods=["GET", "POST"])
 def exam_assign():
     denied = _require_exam_role()
@@ -1513,6 +1729,7 @@ def exam_assign():
 
         # =========================================
         # LOAD SCHEDULED INTERVIEW CANDIDATES
+        # Department Name based scope
         # =========================================
 
         cur.execute("""
@@ -1545,7 +1762,16 @@ def exam_assign():
               AND ci.interview_date IS NOT NULL
               AND ci.interview_time IS NOT NULL
 
-              AND (%s IS NULL OR c.department_id = %s)
+              AND (
+                  %s IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM departments scope_d
+                      WHERE scope_d.id = %s
+                        AND LOWER(TRIM(scope_d.name)) =
+                            LOWER(TRIM(d.name))
+                  )
+              )
 
               AND NOT EXISTS (
                   SELECT 1
@@ -1629,7 +1855,7 @@ def exam_assign():
 
             # -----------------------------------------
             # VALIDATE INTERVIEW
-            # Future interviews are allowed.
+            # Department Name based scope
             # -----------------------------------------
 
             cur.execute("""
@@ -1638,19 +1864,34 @@ def exam_assign():
                     ci.candidate_id,
                     ci.interview_date,
                     ci.interview_time,
-                    c.department_id
+
+                    c.department_id,
+                    d.name AS department_name
 
                 FROM candidate_interviews ci
 
                 JOIN candidates c
                     ON c.id = ci.candidate_id
 
+                JOIN departments d
+                    ON d.id = c.department_id
+
                 WHERE ci.id = %s
                   AND c.deleted_at IS NULL
                   AND ci.interview_date IS NOT NULL
                   AND ci.interview_time IS NOT NULL
                   AND ci.status = 'scheduled'
-                  AND (%s IS NULL OR c.department_id = %s)
+
+                  AND (
+                      %s IS NULL
+                      OR EXISTS (
+                          SELECT 1
+                          FROM departments scope_d
+                          WHERE scope_d.id = %s
+                            AND LOWER(TRIM(scope_d.name)) =
+                                LOWER(TRIM(d.name))
+                      )
+                  )
 
                 FOR UPDATE OF ci
 
@@ -1694,25 +1935,38 @@ def exam_assign():
 
             # -----------------------------------------
             # VALIDATE SUB DEPARTMENT
+            # Department Name based matching
             # -----------------------------------------
 
             cur.execute("""
                 SELECT
                     sd.id,
                     sd.department_id,
-                    sd.sub_department_name
+                    sd.sub_department_name,
+
+                    sd_dept.name AS department_name
 
                 FROM sub_departments sd
 
+                JOIN departments sd_dept
+                    ON sd_dept.id = sd.department_id
+
+                JOIN departments candidate_dept
+                    ON candidate_dept.id = %s
+
                 WHERE sd.id = %s
-                  AND sd.department_id = %s
+
+                  AND LOWER(TRIM(sd_dept.name)) =
+                      LOWER(TRIM(candidate_dept.name))
+
                   AND sd.is_active = TRUE
                   AND sd.deleted_at IS NULL
 
                 LIMIT 1
+
             """, (
-                sub_department_id,
-                interview["department_id"]
+                interview["department_id"],
+                sub_department_id
             ))
 
             selected_sub_department = cur.fetchone()
@@ -1726,35 +1980,61 @@ def exam_assign():
 
             # -----------------------------------------
             # VALIDATE EXAM SET
+            # Department Name + Sub Department Name
+            # based matching
             # -----------------------------------------
 
             cur.execute("""
-                SELECT es.*
+                SELECT
+                    es.*,
+
+                    bank_dept.name AS department_name,
+
+                    bank_sd.sub_department_name
 
                 FROM exam_sets es
 
-                JOIN sub_departments sd
-                    ON sd.id = es.sub_department_id
-                   AND sd.department_id = es.department_id
+                JOIN sub_departments bank_sd
+                    ON bank_sd.id = es.sub_department_id
+                   AND bank_sd.department_id = es.department_id
+
+                JOIN departments bank_dept
+                    ON bank_dept.id = es.department_id
+
+                JOIN departments candidate_dept
+                    ON candidate_dept.id = %s
 
                 WHERE es.id = %s
-                  AND es.department_id = %s
-                  AND es.sub_department_id = %s
+
                   AND es.deleted_at IS NULL
                   AND es.is_active = TRUE
-                  AND sd.is_active = TRUE
-                  AND sd.deleted_at IS NULL
+
+                  AND bank_sd.is_active = TRUE
+                  AND bank_sd.deleted_at IS NULL
+
+                  AND LOWER(TRIM(bank_dept.name)) =
+                      LOWER(TRIM(candidate_dept.name))
+
+                  AND LOWER(TRIM(bank_sd.sub_department_name)) =
+                      LOWER(TRIM(%s))
 
                   AND (
                       %s IS NULL
-                      OR es.department_id = %s
+                      OR EXISTS (
+                          SELECT 1
+                          FROM departments scope_d
+                          WHERE scope_d.id = %s
+                            AND LOWER(TRIM(scope_d.name)) =
+                                LOWER(TRIM(bank_dept.name))
+                      )
                   )
 
                 LIMIT 1
+
             """, (
-                exam_set_id,
                 interview["department_id"],
-                sub_department_id,
+                exam_set_id,
+                selected_sub_department["sub_department_name"],
                 dept_scope,
                 dept_scope
             ))
@@ -1775,6 +2055,7 @@ def exam_assign():
             cur.execute("""
                 SELECT
                     id,
+                    question_type,
                     question_text,
                     options,
                     correct_option,
@@ -1785,73 +2066,153 @@ def exam_assign():
                 WHERE exam_set_id = %s
 
                 ORDER BY id
+
             """, (exam_set_id,))
 
             bank = cur.fetchall()
 
-            if count > len(bank):
+            available_count = len(bank)
+
+            if available_count == 0:
                 flash(
-                    "Question count exceeds the available question bank.",
+                    "There are no questions available in the selected exam.",
+                    "error"
+                )
+                return redirect(url_for("exam.exam_assign"))
+
+            if count > available_count:
+                flash(
+                    f"Question count exceeds the available question bank. Available questions: {available_count}",
                     "error"
                 )
                 return redirect(url_for("exam.exam_assign"))
 
             # -----------------------------------------
-            # VALIDATE SELECTED QUESTIONS
+            # SELECT QUESTIONS
+            # RANDOM OR MANUAL
             # -----------------------------------------
 
-            if (
-                len(selected_ids) != count
-                or len(set(selected_ids)) != count
-            ):
-                flash(
-                    "Please select exactly the requested number of questions.",
-                    "error"
-                )
-                return redirect(url_for("exam.exam_assign"))
+            if selection == "random":
+                if (
+                    len(selected_ids) != count
+                    or len(set(selected_ids)) != count
+                ):
+                    flash(
+                        "Please preview the random questions again.",
+                        "error"
+                    )
+                    return redirect(url_for("exam.exam_assign"))
 
-            by_id = {
-                q["id"]: q
-                for q in bank
-            }
+                by_id = {
+                    q["id"]: q
+                    for q in bank
+                }
 
-            if any(qid not in by_id for qid in selected_ids):
-                flash(
-                    "Invalid question selection. Please try again.",
-                    "error"
-                )
-                return redirect(url_for("exam.exam_assign"))
+                if any(qid not in by_id for qid in selected_ids):
+                    flash(
+                        "Invalid random question selection. Please try again.",
+                        "error"
+                    )
+                    return redirect(url_for("exam.exam_assign"))
 
-            chosen = [
-                by_id[qid]
-                for qid in selected_ids
-            ]
+                chosen = [
+                    by_id[qid]
+                    for qid in selected_ids
+                ]
+
+            else:
+
+                # Manual mode requires exactly the requested IDs.
+                if (
+                    len(selected_ids) != count
+                    or len(set(selected_ids)) != count
+                ):
+                    flash(
+                        "Please select exactly the requested number of questions.",
+                        "error"
+                    )
+                    return redirect(url_for("exam.exam_assign"))
+
+                by_id = {
+                    q["id"]: q
+                    for q in bank
+                }
+
+                if any(qid not in by_id for qid in selected_ids):
+                    flash(
+                        "Invalid question selection. Please try again.",
+                        "error"
+                    )
+                    return redirect(url_for("exam.exam_assign"))
+
+                # Keep the order selected by the user.
+                chosen = [
+                    by_id[qid]
+                    for qid in selected_ids
+                ]
 
             # -----------------------------------------
             # QUESTION SNAPSHOT
+            # MCQ = normal points
+            # Written = 0 points
             # -----------------------------------------
 
             snapshot = []
 
             for q in chosen:
-                snapshot.append({
+
+                q_type = (
+                    q.get("question_type")
+                    or "multiple_choice"
+                )
+
+                if q_type not in {
+                    "multiple_choice",
+                    "written"
+                }:
+                    flash(
+                        "The selected question bank contains an unsupported question type.",
+                        "error"
+                    )
+                    return redirect(url_for("exam.exam_assign"))
+
+                snapshot_item = {
                     "question_id": q["id"],
                     "question": q["question_text"],
-                    "options": _json_value(q["options"]),
-                    "correct_option": q["correct_option"],
-                    "points": float(q["points"])
-                })
+                    "question_type": q_type,
+
+                    "points": (
+                        float(q["points"])
+                        if q_type == "multiple_choice"
+                        else 0
+                    )
+                }
+
+                if q_type == "multiple_choice":
+
+                    snapshot_item["options"] = (
+                        _json_value(q["options"]) or []
+                    )
+
+                    snapshot_item["correct_option"] = (
+                        q["correct_option"]
+                    )
+
+                elif q_type == "written":
+
+                    snapshot_item["options"] = []
+                    snapshot_item["correct_option"] = None
+
+                snapshot.append(snapshot_item)
 
             # -----------------------------------------
             # GENERATE QR TOKEN
-            # No expiration.
+            # No expiration
             # -----------------------------------------
 
             raw_token = secrets.token_urlsafe(32)
             token_hash = _hash_token(raw_token)
 
-            # Actual public endpoint in this file:
-            # /exam/<token>
             public_url = url_for(
                 "exam.public_exam",
                 token=raw_token,
@@ -1860,6 +2221,7 @@ def exam_assign():
 
             # -----------------------------------------
             # SAVE ASSIGNMENT
+            # link_expires_at = NULL
             # -----------------------------------------
 
             cur.execute("""
@@ -1912,31 +2274,98 @@ def exam_assign():
             )
 
         # =========================================
-        # GET
+        # GET SUB DEPARTMENTS
+        # Department Name based scope
         # =========================================
 
         cur.execute("""
             SELECT
                 sd.id,
                 sd.department_id,
-                sd.sub_department_name
+                sd.sub_department_name,
+
+                d.name AS department_name
 
             FROM sub_departments sd
 
+            JOIN departments d
+                ON d.id = sd.department_id
+
             WHERE sd.is_active = TRUE
               AND sd.deleted_at IS NULL
+
               AND (
                   %s IS NULL
-                  OR sd.department_id = %s
+                  OR EXISTS (
+                      SELECT 1
+                      FROM departments scope_d
+                      WHERE scope_d.id = %s
+                        AND LOWER(TRIM(scope_d.name)) =
+                            LOWER(TRIM(d.name))
+                  )
               )
 
-            ORDER BY sd.sub_department_name ASC
+            ORDER BY
+                sd.sub_department_name ASC
 
         """, (dept_scope, dept_scope))
 
         sub_departments = cur.fetchall()
 
-        exam_sets = _load_exam_sets(cur, dept_scope)
+        # =========================================
+        # GET EXAM SETS
+        # Department Name based scope
+        # =========================================
+
+        cur.execute("""
+            SELECT
+                es.*,
+
+                d.name AS department_name,
+
+                sd.sub_department_name,
+
+                COUNT(eq.id)::int AS question_count
+
+            FROM exam_sets es
+
+            JOIN departments d
+                ON d.id = es.department_id
+
+            JOIN sub_departments sd
+                ON sd.id = es.sub_department_id
+               AND sd.department_id = es.department_id
+
+            LEFT JOIN exam_questions eq
+                ON eq.exam_set_id = es.id
+
+            WHERE es.deleted_at IS NULL
+              AND es.is_active = TRUE
+              AND sd.is_active = TRUE
+              AND sd.deleted_at IS NULL
+
+              AND (
+                  %s IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM departments scope_d
+                      WHERE scope_d.id = %s
+                        AND LOWER(TRIM(scope_d.name)) =
+                            LOWER(TRIM(d.name))
+                  )
+              )
+
+            GROUP BY
+                es.id,
+                d.name,
+                sd.sub_department_name
+
+            ORDER BY
+                es.exam_title ASC
+
+        """, (dept_scope, dept_scope))
+
+        exam_sets = cur.fetchall()
 
         return render_template(
             "exams/assign_exam.html",
@@ -1950,6 +2379,7 @@ def exam_assign():
         raise
 
     except Exception:
+
         conn.rollback()
 
         current_app.logger.exception(
@@ -2235,18 +2665,33 @@ def public_exam(token):
                 )
             )
 
+        # ==================================================
+        # QUESTION TYPE COUNTS (NEW)
+        # ==================================================
+        snapshot = _json_value(assignment.get("question_snapshot")) or []
+
+        mcq_count = sum(
+            1 for q in snapshot
+            if (q.get("question_type") or "multiple_choice") == "multiple_choice"
+        )
+        written_count = sum(
+            1 for q in snapshot
+            if q.get("question_type") == "written"
+        )
+
         # GET: show entry page with start availability
         return render_template(
             "public_exam/exam_entry.html",
             assignment=assignment,
             can_start=can_start,
             interview_start_at=interview_start_at,
-            exam_duration_minutes=duration
+            exam_duration_minutes=duration,
+            mcq_count=mcq_count,           # NEW
+            written_count=written_count    # NEW
         )
 
     finally:
         conn.close()
-
 
 
 @exam_bp.route("/exam/<token>/take")
@@ -2262,9 +2707,7 @@ def public_exam_take(token):
             abort(404)
 
         if assignment["status"] == "ready":
-            return redirect(
-                url_for("exam.public_exam", token=token)
-            )
+            return redirect(url_for("exam.public_exam", token=token))
 
         if assignment["status"] in ("submitted", "expired"):
             return render_template(
@@ -2275,33 +2718,40 @@ def public_exam_take(token):
         if assignment["status"] != "in_progress":
             abort(403)
 
-        # Server-side time validation
         if _assignment_expired(assignment):
             _finalize_assignment(conn, cur, assignment)
             conn.commit()
-
             return render_template(
                 "public_exam/exam_finished.html",
                 assignment=_get_assignment_by_token(cur, token)
             )
 
-        questions = _json_value(
-            assignment["question_snapshot"]
-        ) or []
+        questions = _json_value(assignment["question_snapshot"]) or []
 
-        # Never send correct_option to candidate browser.
-        safe_questions = [
-            {
-                "question": q["question"],
-                "options": q["options"],
+        # ==================================================
+        # SAFE QUESTIONS - FIX for question_type & options
+        # ==================================================
+        safe_questions = []
+        for q in questions:
+            q_type = q.get("question_type") or "multiple_choice"
+
+            safe_q = {
+                "question": q.get("question", ""),
+                "question_type": q_type,
                 "points": q.get("points", 1)
             }
-            for q in questions
-        ]
 
-        answers = _json_value(
-            assignment["answers"]
-        ) or {}
+            if q_type == "multiple_choice":
+                options = q.get("options")
+                if not isinstance(options, list):
+                    options = []
+                safe_q["options"] = options
+            else:
+                safe_q["options"] = []
+
+            safe_questions.append(safe_q)
+
+        answers = _json_value(assignment["answers"]) or {}
 
         return render_template(
             "public_exam/exam_take.html",
@@ -2309,24 +2759,24 @@ def public_exam_take(token):
             questions=safe_questions,
             answers=answers,
             token=token,
-            expires_at=_as_utc(
-                assignment["exam_expires_at"]
-            ).isoformat()
+            expires_at=_as_utc(assignment["exam_expires_at"]).isoformat()
         )
 
     finally:
         conn.close()
 
-
-
 @exam_bp.route("/exam/<token>/answer", methods=["POST"])
 def public_exam_save_answer(token):
+
     conn = _db()
 
     try:
         cur = _dict_cursor(conn)
 
-        assignment = _get_assignment_by_token(cur, token)
+        assignment = _get_assignment_by_token(
+            cur,
+            token
+        )
 
         if (
             not assignment
@@ -2338,7 +2788,13 @@ def public_exam_save_answer(token):
             }), 403
 
         if _assignment_expired(assignment):
-            _finalize_assignment(conn, cur, assignment)
+
+            _finalize_assignment(
+                conn,
+                cur,
+                assignment
+            )
+
             conn.commit()
 
             return jsonify({
@@ -2355,6 +2811,10 @@ def public_exam_save_answer(token):
             assignment["question_snapshot"]
         ) or []
 
+        # =====================================
+        # VALIDATE QUESTION INDEX
+        # =====================================
+
         if (
             not isinstance(index, int)
             or isinstance(index, bool)
@@ -2366,39 +2826,93 @@ def public_exam_save_answer(token):
                 "error": "Invalid question."
             }), 400
 
-        if (
-            not isinstance(selected, int)
-            or isinstance(selected, bool)
-            or selected not in range(4)
-        ):
+        question = snapshot[index]
+
+        q_type = (
+            question.get("question_type")
+            or "multiple_choice"
+        )
+
+        # =====================================
+        # VALIDATE ANSWER
+        # =====================================
+
+        if q_type == "multiple_choice":
+
+            options = question.get("options")
+
+            if not isinstance(options, list):
+                return jsonify({
+                    "ok": False,
+                    "error": "Invalid question options."
+                }), 400
+
+            if (
+                not isinstance(selected, int)
+                or isinstance(selected, bool)
+                or selected not in range(len(options))
+                or selected not in range(4)
+            ):
+                return jsonify({
+                    "ok": False,
+                    "error": "Invalid option."
+                }), 400
+
+            answer_value = selected
+
+        elif q_type == "written":
+
+            if selected is None:
+                selected = ""
+
+            if not isinstance(selected, str):
+                return jsonify({
+                    "ok": False,
+                    "error": "Invalid written answer."
+                }), 400
+
+            answer_value = selected[:5000]
+
+        else:
+
             return jsonify({
                 "ok": False,
-                "error": "Invalid option."
+                "error": "Unknown question type."
             }), 400
 
-        answers = _json_value(
-            assignment["answers"]
-        ) or {}
+        # =====================================
+        # SAVE ANSWER USING JSONB MERGE
+        # =====================================
 
-        answers[str(index)] = selected
+        answer_update = {
+            str(index): answer_value
+        }
 
         cur.execute("""
             UPDATE exam_assignments
 
             SET
-                answers = %s,
+                answers =
+                    COALESCE(answers, '{}'::jsonb)
+                    || %s::jsonb,
+
                 updated_at = NOW()
 
             WHERE id = %s
               AND status = 'in_progress'
               AND exam_expires_at > NOW()
 
+            RETURNING id
+
         """, (
-            Json(answers),
+            Json(answer_update),
             assignment["id"]
         ))
 
-        if cur.rowcount == 0:
+        saved = cur.fetchone()
+
+        if not saved:
+
             conn.rollback()
 
             return jsonify({
@@ -2408,12 +2922,26 @@ def public_exam_save_answer(token):
 
         conn.commit()
 
-        return jsonify({"ok": True})
+        return jsonify({
+            "ok": True,
+            "question_index": index
+        })
+
+    except Exception:
+
+        conn.rollback()
+
+        current_app.logger.exception(
+            "Unable to save examination answer"
+        )
+
+        return jsonify({
+            "ok": False,
+            "error": "Unable to save answer."
+        }), 500
 
     finally:
         conn.close()
-
-
 
 @exam_bp.route("/exam/<token>/submit", methods=["POST"])
 def public_exam_submit(token):
@@ -2447,7 +2975,6 @@ def public_exam_submit(token):
 
     finally:
         conn.close()
-
 
 @exam_bp.route("/exams/results")
 def exam_results():
@@ -2630,6 +3157,32 @@ def exam_results():
 
         results = cur.fetchall()
 
+        # =================================================
+        # JSON FIELD PROCESSING (NEW - IMPORTANT!)
+        # =================================================
+        # question_snapshot နဲ့ answers တွေကို JSON string ကနေ
+        # Python object (list/dict) အဖြစ် ပြောင်းပေးရမယ်
+        for row in results:
+            # Question Snapshot ကို ပြောင်းမယ်
+            snapshot = row.get("question_snapshot")
+            if isinstance(snapshot, str):
+                try:
+                    row["question_snapshot"] = json.loads(snapshot)
+                except (ValueError, TypeError):
+                    row["question_snapshot"] = []
+            elif snapshot is None:
+                row["question_snapshot"] = []
+
+            # Answers ကို ပြောင်းမယ်
+            answers = row.get("answers")
+            if isinstance(answers, str):
+                try:
+                    row["answers"] = json.loads(answers)
+                except (ValueError, TypeError):
+                    row["answers"] = {}
+            elif answers is None:
+                row["answers"] = {}
+
         return render_template(
             "exams/exam_results.html",
             results=results,
@@ -2644,4 +3197,4 @@ def exam_results():
 
     finally:
         conn.close()
-        
+
