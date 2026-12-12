@@ -1,0 +1,242 @@
+
+{% extends "base.html" %}
+
+{% block title %}Create EQ Test{% endblock %}
+{% block page_heading %}Create EQ Test{% endblock %}
+{% block page_subtitle %}Create a new EQ assessment and its questions.{% endblock %}
+
+{% block extra_css %}
+<style>
+.eq-form {
+    --primary:#635bdb;
+    color:#1e293b;
+}
+.eq-card {
+    background:white;
+    border:1px solid #e8eaf0;
+    border-radius:15px;
+    padding:22px;
+    margin-bottom:18px;
+}
+.eq-label {
+    display:block;
+    font-size:13px;
+    font-weight:700;
+    margin-bottom:8px;
+}
+.eq-input {
+    width:100%;
+    padding:11px 13px;
+    border:1px solid #dfe3eb;
+    border-radius:9px;
+    outline:none;
+    font-size:14px;
+}
+.eq-input:focus {
+    border-color:var(--primary);
+    box-shadow:0 0 0 3px #635bdb18;
+}
+.eq-question {
+    display:grid;
+    grid-template-columns:55px 1fr 42px;
+    gap:12px;
+    align-items:start;
+    margin-bottom:12px;
+}
+.eq-number {
+    width:38px;
+    height:38px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#f1f0ff;
+    color:#635bdb;
+    font-weight:700;
+}
+.eq-remove {
+    width:38px;
+    height:38px;
+    border:0;
+    border-radius:9px;
+    background:#fee2e2;
+    color:#b91c1c;
+    cursor:pointer;
+    font-size:18px;
+}
+.eq-add {
+    padding:10px 15px;
+    background:#f1f0ff;
+    color:#635bdb;
+    border:1px dashed #a5a0ef;
+    border-radius:9px;
+    font-weight:700;
+    cursor:pointer;
+}
+.eq-submit {
+    padding:11px 20px;
+    border:0;
+    border-radius:9px;
+    background:#635bdb;
+    color:white;
+    font-weight:700;
+    cursor:pointer;
+}
+.eq-cancel {
+    padding:11px 18px;
+    border-radius:9px;
+    background:#f1f5f9;
+    color:#475569;
+    text-decoration:none;
+    font-weight:600;
+}
+.eq-score-info {
+    background:#f8f7ff;
+    border:1px solid #e4e1ff;
+    padding:13px 15px;
+    border-radius:10px;
+    color:#5148c7;
+    font-size:13px;
+    margin-bottom:18px;
+}
+@media(max-width:600px) {
+    .eq-card {padding:15px;}
+    .eq-question {
+        grid-template-columns:38px 1fr 34px;
+        gap:7px;
+    }
+    .eq-remove {width:34px;height:38px;}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="eq-form">
+
+    <form method="POST">
+
+        <div class="eq-card">
+            <h3 style="margin-top:0;">Test Information</h3>
+
+            <div style="margin-bottom:17px;">
+                <label class="eq-label">EQ Test Title *</label>
+                <input
+                    type="text"
+                    name="test_title"
+                    class="eq-input"
+                    placeholder="Enter EQ Test title"
+                    required
+                >
+            </div>
+
+            <div>
+                <label class="eq-label">Description</label>
+                <textarea
+                    name="description"
+                    class="eq-input"
+                    rows="3"
+                    placeholder="Optional description"
+                ></textarea>
+            </div>
+        </div>
+
+        <div class="eq-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div>
+                    <h3 style="margin:0;">EQ Questions</h3>
+                    <p style="color:#64748b;font-size:13px;margin:5px 0 0;">
+                        Add or remove questions as needed.
+                    </p>
+                </div>
+
+                <strong id="questionCount">25 Questions</strong>
+            </div>
+
+            <div class="eq-score-info" style="margin-top:17px;">
+                Scoring options: 0, 2, 4, 6, 8 points per question.
+                These options are used in the EQ answer process.
+            </div>
+
+            <div id="questionContainer"></div>
+
+            <button type="button" class="eq-add" id="addQuestion">
+                + Add Question
+            </button>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+            <a href="{{ url_for('eq.eq_list') }}" class="eq-cancel">
+                Cancel
+            </a>
+            <button type="submit" class="eq-submit">
+                Save EQ Test
+            </button>
+        </div>
+
+    </form>
+</div>
+
+<script>
+(function () {
+    const container = document.getElementById("questionContainer");
+    const countLabel = document.getElementById("questionCount");
+
+    function updateNumbers() {
+        const rows = container.querySelectorAll(".eq-question");
+
+        rows.forEach((row, index) => {
+            row.querySelector(".eq-number").textContent = index + 1;
+            row.querySelector("textarea").placeholder =
+                "Enter EQ question " + (index + 1);
+        });
+
+        countLabel.textContent = rows.length + " Questions";
+    }
+
+    function addQuestion(value = "") {
+        const row = document.createElement("div");
+        row.className = "eq-question";
+
+        const number = document.createElement("div");
+        number.className = "eq-number";
+
+        const textarea = document.createElement("textarea");
+        textarea.name = "question_text[]";
+        textarea.className = "eq-input";
+        textarea.rows = 2;
+        textarea.required = true;
+        textarea.value = value;
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "eq-remove";
+        remove.textContent = "×";
+        remove.title = "Remove question";
+
+        remove.addEventListener("click", function () {
+            if (container.querySelectorAll(".eq-question").length <= 1) {
+                alert("At least one question is required.");
+                return;
+            }
+
+            row.remove();
+            updateNumbers();
+        });
+
+        row.append(number, textarea, remove);
+        container.appendChild(row);
+
+        updateNumbers();
+    }
+
+    document.getElementById("addQuestion").addEventListener(
+        "click",
+        () => addQuestion()
+    );
+
+    for (let i = 0; i < 25; i++) {
+        addQuestion();
+    }
+})();
+</script>
+{% endblock %}

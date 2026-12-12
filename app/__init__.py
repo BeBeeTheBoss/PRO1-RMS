@@ -1,7 +1,6 @@
 
 from flask import Flask
 
-
 import os
 import logging
 from logging.handlers import RotatingFileHandler
@@ -22,10 +21,6 @@ def setup_app_logging(app):
         "[%(name)s] %(message)s"
     )
 
-    # ==========================================
-    # FILE HANDLER
-    # ==========================================
-
     file_handler = RotatingFileHandler(
         log_file,
         maxBytes=10 * 1024 * 1024,
@@ -36,24 +31,13 @@ def setup_app_logging(app):
     file_handler.setLevel(logging.INFO)
     file_handler.setFormatter(formatter)
 
-    # ==========================================
-    # CONSOLE HANDLER
-    # ==========================================
-
     console_handler = logging.StreamHandler()
-
     console_handler.setLevel(logging.INFO)
     console_handler.setFormatter(formatter)
 
-    # ==========================================
-    # ROOT LOGGER
-    # ==========================================
-
     root_logger = logging.getLogger()
-
     root_logger.setLevel(logging.INFO)
 
-    # Avoid adding duplicate handlers
     if not any(
         isinstance(handler, RotatingFileHandler)
         and getattr(handler, "baseFilename", None) == file_handler.baseFilename
@@ -68,20 +52,16 @@ def setup_app_logging(app):
     ):
         root_logger.addHandler(console_handler)
 
-    # ==========================================
-    # FLASK APP LOGGER
-    # ==========================================
-
     app.logger.setLevel(logging.INFO)
-
-    # Allow Flask app logger to propagate to root
     app.logger.propagate = True
 
 
 def create_app():
 
     app = Flask(__name__)
+
     setup_app_logging(app)
+
     app.config["SECRET_KEY"] = "change-this-to-a-random-secret"
 
     from app.routes import main
@@ -99,6 +79,10 @@ def create_app():
     from app.exam_routes import exam_bp
     app.register_blueprint(exam_bp)
 
+    # EQ Test Management Routes
+    from app.eq_routes import eq_bp
+    app.register_blueprint(eq_bp)
+
     # Start Interview Reminder Scheduler
     from app.interview_reminders import start_interview_scheduler
     start_interview_scheduler(app)
@@ -106,5 +90,5 @@ def create_app():
     app.register_blueprint(api_bp)
 
     app.json.sort_keys = False
-    
+
     return app

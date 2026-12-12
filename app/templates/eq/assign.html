@@ -1,0 +1,1172 @@
+
+{% extends "base.html" %}
+
+{% block title %}Assign EQ Test{% endblock %}
+{% block page_heading %}EQ Test Management{% endblock %}
+{% block page_subtitle %}
+Assign EQ assessments for First Interview and eligible Second Interview candidates.
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.eq-page {
+    --primary: #635bdb;
+    --primary-dark: #5148c7;
+    --primary-soft: #f1f0ff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --surface: #ffffff;
+    color: var(--text);
+}
+
+.eq-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .04);
+}
+
+.eq-card h3 {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0 0 6px;
+}
+
+.eq-muted {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.eq-form-group {
+    margin-top: 22px;
+}
+
+.eq-form-group > label {
+    display: block;
+    font-size: 13px;
+    font-weight: 650;
+    margin-bottom: 8px;
+}
+
+.eq-form-group select {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+}
+
+.eq-form-group select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(99, 91, 219, .12);
+}
+
+.eq-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 43px;
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.eq-btn:hover {
+    background: var(--primary-dark);
+    color: #fff;
+}
+
+.eq-btn:disabled {
+    opacity: .65;
+    cursor: not-allowed;
+}
+
+.eq-btn-light {
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.eq-btn-light:hover {
+    background: #e6e4ff;
+    color: var(--primary-dark);
+}
+
+.eq-submit {
+    width: 100%;
+    margin-top: 25px;
+}
+
+/* INFO */
+.eq-info {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    color: #4942a5;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-top: 18px;
+}
+
+/* CANDIDATE SELECTOR */
+.eq-candidate-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 13px;
+}
+
+.eq-candidate-count {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.eq-candidate-search {
+    position: relative;
+    margin-bottom: 13px;
+}
+
+.eq-candidate-search i {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.eq-candidate-search input {
+    width: 100%;
+    height: 44px;
+    padding: 0 14px 0 38px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    outline: none;
+    color: var(--text);
+    background: #fff;
+}
+
+.eq-candidate-search input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(99, 91, 219, .1);
+}
+
+.eq-candidate-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 2px;
+}
+
+.eq-candidate-option {
+    position: relative;
+    display: block;
+    cursor: pointer;
+}
+
+.eq-candidate-option[hidden] {
+    display: none !important;
+}
+
+.eq-candidate-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.eq-candidate-card {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: #fff;
+    transition: .18s ease;
+}
+
+.eq-candidate-option:hover .eq-candidate-card {
+    border-color: #b9b3f3;
+    background: #fcfbff;
+}
+
+.eq-candidate-option input:checked + .eq-candidate-card {
+    border: 1.5px solid var(--primary);
+    background: var(--primary-soft);
+    box-shadow: 0 0 0 2px rgba(99,91,219,.07);
+}
+
+.eq-candidate-radio {
+    width: 19px;
+    height: 19px;
+    border: 2px solid #cbd5e1;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.eq-candidate-option input:checked + .eq-candidate-card .eq-candidate-radio {
+    border-color: var(--primary);
+}
+
+.eq-candidate-option input:checked + .eq-candidate-card .eq-candidate-radio::after {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+.eq-candidate-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.eq-candidate-name {
+    display: block;
+    font-size: 13px;
+    font-weight: 750;
+    color: #1e293b;
+    overflow-wrap: anywhere;
+}
+
+.eq-candidate-meta {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.eq-stage-badge {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 9px;
+    border-radius: 7px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .2px;
+}
+
+.eq-stage-badge.first {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.eq-stage-badge.second {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.eq-no-candidate {
+    display: none;
+    padding: 35px 15px;
+    text-align: center;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* PAGINATION */
+.eq-candidate-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.eq-pagination-info {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.eq-pagination-buttons {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+
+.eq-page-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.eq-page-btn:hover:not(:disabled) {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.eq-page-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.eq-page-btn:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+.eq-selected-info {
+    display: none;
+    margin-top: 12px;
+    padding: 11px 13px;
+    border-radius: 9px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.eq-result {
+    text-align: center;
+    max-width: 650px;
+    margin: 0 auto;
+}
+
+.eq-success-icon {
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 27px;
+    font-weight: 800;
+}
+
+.eq-qr {
+    width: 230px;
+    height: 230px;
+    object-fit: contain;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #fff;
+    margin: 18px auto;
+    display: block;
+}
+
+.eq-link-box {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.eq-link-box input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #f8fafc;
+    color: var(--text);
+}
+
+.eq-detail {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 22px;
+    text-align: left;
+}
+
+.eq-detail-item {
+    padding: 13px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.eq-detail-item small {
+    display: block;
+    color: var(--muted);
+    margin-bottom: 5px;
+}
+
+.eq-detail-item strong {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+    .eq-card {
+        padding: 18px;
+    }
+
+    .eq-detail {
+        grid-template-columns: 1fr;
+    }
+
+    .eq-link-box {
+        flex-direction: column;
+    }
+
+    .eq-stage-badge {
+        font-size: 9px;
+        padding: 5px 6px;
+    }
+
+    .eq-candidate-card {
+        gap: 9px;
+        padding: 11px;
+    }
+
+    .eq-candidate-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="eq-page">
+
+    {% if public_url is defined and public_url %}
+
+    <!-- ASSIGNMENT SUCCESS VIEW -->
+    <div class="eq-card eq-result">
+
+        <div class="eq-success-icon">✓</div>
+
+        <h3>EQ Test Assigned Successfully</h3>
+
+        <p class="eq-muted">
+            The EQ Test has been assigned. The candidate can access it
+            when the scheduled interview time is reached.
+        </p>
+
+        <div class="eq-detail">
+
+            <div class="eq-detail-item">
+                <small>Assignment ID</small>
+                <strong>{{ attempt_id }}</strong>
+            </div>
+
+            <div class="eq-detail-item">
+                <small>Candidate ID</small>
+                <strong>{{ candidate_id }}</strong>
+            </div>
+
+            <div class="eq-detail-item">
+                <small>EQ Test</small>
+                <strong>{{ test.test_title }}</strong>
+            </div>
+
+            <div class="eq-detail-item">
+                <small>Interview Stage</small>
+                <strong>
+                    {{ interview.interview_stage
+                        |replace('_', ' ')
+                        |title }}
+                </strong>
+            </div>
+
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--border);margin:25px 0;">
+
+        <h3>Candidate QR Code</h3>
+
+        <p class="eq-muted">
+            Scan this QR Code to open the EQ Test.
+        </p>
+
+        {% if qr_url %}
+            <img
+                src="{{ qr_url }}"
+                alt="EQ Test QR Code"
+                class="eq-qr"
+            >
+        {% else %}
+            <div class="eq-info">
+                QR Code could not be generated. Use the public link below.
+            </div>
+        {% endif %}
+
+        <h3 style="margin-top:22px;">Public Test Link</h3>
+
+        <div class="eq-link-box">
+
+            <input
+                type="text"
+                id="eqPublicLink"
+                value="{{ public_url }}"
+                readonly
+            >
+
+            <button
+                type="button"
+                class="eq-btn"
+                onclick="copyEQLink()"
+            >
+                <i class="fa-regular fa-copy"></i>
+                Copy Link
+            </button>
+
+        </div>
+
+        <div class="eq-info" style="text-align:left;">
+            <strong>Important:</strong><br>
+            The candidate cannot start the test before the scheduled
+            interview date and time. Each candidate can take only one
+            EQ Test. The same EQ Test record is used for the candidate's
+            subsequent interview stage.
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:25px;">
+
+            <a href="{{ url_for('eq.eq_assign') }}"
+               class="eq-btn eq-btn-light">
+                Assign Another Candidate
+            </a>
+
+            <a href="{{ url_for('eq.eq_list') }}"
+               class="eq-btn">
+                Back to EQ Tests
+            </a>
+
+        </div>
+
+    </div>
+
+    {% else %}
+
+    <!-- ASSIGNMENT FORM VIEW -->
+    <div class="eq-card">
+
+        <h3>Assign EQ Test</h3>
+
+        <p class="eq-muted">
+            Search and select a candidate from First Interview or
+            eligible Second Interview schedules.
+        </p>
+
+        <form
+            method="POST"
+            action="{{ url_for('eq.eq_assign') }}"
+            id="eqAssignForm"
+        >
+
+            <!-- CANDIDATE SELECTOR -->
+            <div class="eq-form-group">
+
+                <label>
+                    Select Candidate / Interview
+                </label>
+
+                <div class="eq-candidate-toolbar">
+
+                    <span class="eq-candidate-count">
+                        <strong id="visibleCandidateCount">
+                            {{ interviews|length }}
+                        </strong>
+                        eligible candidate(s)
+                    </span>
+
+                    <span class="eq-muted">
+                        Select one candidate
+                    </span>
+
+                </div>
+
+                <div class="eq-candidate-search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+
+                    <input
+                        type="text"
+                        id="candidateSearch"
+                        placeholder="Search candidate name or ID..."
+                        autocomplete="off"
+                    >
+                </div>
+
+                <div class="eq-candidate-list" id="candidateList">
+
+                    {% for interview in interviews %}
+
+                    <label
+                        class="eq-candidate-option"
+                        data-search="{{ (
+                            (interview.candidate_name or '')
+                            ~ ' '
+                            ~ interview.candidate_id
+                            ~ ' '
+                            ~ (interview.interview_stage or '')
+                            ~ ' '
+                            ~ (interview.interviewer or '')
+                        )|lower|e }}"
+                    >
+
+                        <input
+                            type="radio"
+                            name="interview_id"
+                            value="{{ interview.interview_id }}"
+                            required
+                        >
+
+                        <div class="eq-candidate-card">
+
+                            <span class="eq-candidate-radio"></span>
+
+                            <span class="eq-candidate-main">
+
+                                <span class="eq-candidate-name">
+                                    {{ interview.candidate_name
+                                        or ('Candidate ' ~ interview.candidate_id) }}
+                                </span>
+
+                                <span class="eq-candidate-meta">
+
+                                    Candidate ID: {{ interview.candidate_id }}
+
+                                    <i class="fa-regular fa-calendar"></i>
+
+                                    {{ interview.interview_date
+                                        or 'Date not set' }}
+
+                                    {% if interview.interview_time %}
+                                        · {{ interview.interview_time }}
+                                    {% endif %}
+
+                                </span>
+
+                            </span>
+
+                            <span class="eq-stage-badge
+                                {% if interview.interview_stage == 'second_interview' %}
+                                    second
+                                {% else %}
+                                    first
+                                {% endif %}
+                            ">
+                                {{ interview.interview_stage
+                                    |replace('_', ' ')
+                                    |title }}
+                            </span>
+
+                        </div>
+
+                    </label>
+
+                    {% endfor %}
+
+                </div>
+
+                <div class="eq-no-candidate"
+                     id="noCandidateFound"
+                     {% if interviews|length == 0 %}
+                         style="display:block;"
+                     {% endif %}>
+
+                    <i class="fa-solid fa-user-slash"
+                       style="font-size:25px;display:block;margin-bottom:10px;">
+                    </i>
+
+                    {% if interviews|length == 0 %}
+                        No eligible candidates available.
+                    {% else %}
+                        No candidates match your search.
+                    {% endif %}
+
+                </div>
+
+                <!-- PAGINATION -->
+                <div class="eq-candidate-pagination"
+                     id="candidatePagination"
+                     {% if interviews|length == 0 %}
+                         style="display:none;"
+                     {% endif %}>
+
+                    <span class="eq-pagination-info"
+                          id="candidatePageInfo">
+                        Showing 0 candidates
+                    </span>
+
+                    <div class="eq-pagination-buttons">
+
+                        <button
+                            type="button"
+                            class="eq-page-btn"
+                            id="candidatePrev"
+                            aria-label="Previous page"
+                        >
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+
+                        <span
+                            id="candidatePageNumbers"
+                            style="display:flex;gap:5px;"
+                        ></span>
+
+                        <button
+                            type="button"
+                            class="eq-page-btn"
+                            id="candidateNext"
+                            aria-label="Next page"
+                        >
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div class="eq-selected-info" id="selectedCandidateInfo">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span id="selectedCandidateText">
+                        Candidate selected
+                    </span>
+                </div>
+
+            </div>
+
+
+            <!-- EQ TEST SELECTOR -->
+            <div class="eq-form-group">
+
+                <label for="eq_test_id">
+                    EQ Test
+                </label>
+
+                <select
+                    name="eq_test_id"
+                    id="eq_test_id"
+                    required
+                >
+
+                    <option value="">
+                        -- Select EQ Test --
+                    </option>
+
+                    {% for test in tests %}
+
+                    <option value="{{ test.id }}">
+                        {{ test.test_title }}
+                    </option>
+
+                    {% endfor %}
+
+                </select>
+
+                {% if not tests %}
+                    <div class="eq-muted" style="margin-top:8px;color:#dc2626;">
+                        No active EQ Tests available.
+                    </div>
+                {% endif %}
+
+            </div>
+
+
+            <!-- ASSIGNMENT RULES -->
+            <div class="eq-info">
+
+                <strong>Assignment Rules</strong>
+
+                <br>
+
+                • First Interview candidates can receive an EQ Test.
+
+                <br>
+
+                • Second Interview candidates can also receive an EQ Test
+                if they do not have an existing EQ Test record.
+
+                <br>
+
+                • Each candidate can have only one EQ Test attempt.
+
+                <br>
+
+                • Candidates with an existing EQ Test record cannot be
+                assigned another test.
+
+                <br>
+
+                • Candidate access becomes available at the scheduled
+                interview date and time.
+
+            </div>
+
+
+            <button
+                type="submit"
+                class="eq-btn eq-submit"
+                id="assignBtn"
+                {% if not interviews or not tests %}disabled{% endif %}
+            >
+
+                <i class="fa-solid fa-clipboard-check"></i>
+                Assign EQ Test
+
+            </button>
+
+        </form>
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+
+<script>
+/* =========================================
+   COPY EQ PUBLIC LINK
+========================================= */
+
+function copyEQLink() {
+
+    const input = document.getElementById("eqPublicLink");
+
+    if (!input) return;
+
+    input.select();
+    input.setSelectionRange(0, 99999);
+
+    if (navigator.clipboard && window.isSecureContext) {
+
+        navigator.clipboard.writeText(input.value)
+            .then(function () {
+                alert("EQ Test link copied successfully.");
+            })
+            .catch(function () {
+                fallbackCopy(input);
+            });
+
+    } else {
+
+        fallbackCopy(input);
+
+    }
+}
+
+
+function fallbackCopy(input) {
+
+    try {
+
+        const copied = document.execCommand("copy");
+
+        if (copied) {
+            alert("EQ Test link copied successfully.");
+        } else {
+            alert("Unable to copy link. Please copy it manually.");
+        }
+
+    } catch (error) {
+
+        alert("Unable to copy link. Please copy it manually.");
+
+    }
+}
+
+
+/* =========================================
+   CANDIDATE SEARCH + PAGINATION
+========================================= */
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const searchInput = document.getElementById("candidateSearch");
+    const candidateList = document.getElementById("candidateList");
+    const noCandidate = document.getElementById("noCandidateFound");
+    const visibleCount = document.getElementById("visibleCandidateCount");
+
+    const selectedInfo = document.getElementById("selectedCandidateInfo");
+    const selectedText = document.getElementById("selectedCandidateText");
+
+    const pagination = document.getElementById("candidatePagination");
+    const pageInfo = document.getElementById("candidatePageInfo");
+    const pageNumbers = document.getElementById("candidatePageNumbers");
+    const prevBtn = document.getElementById("candidatePrev");
+    const nextBtn = document.getElementById("candidateNext");
+
+    if (!candidateList) return;
+
+    const candidates = Array.from(
+        candidateList.querySelectorAll(".eq-candidate-option")
+    );
+
+    const perPage = 10;
+
+    let currentPage = 1;
+    let filteredCandidates = [...candidates];
+
+    /* -------------------------------------
+       RENDER CANDIDATE PAGE
+    ------------------------------------- */
+
+    function renderCandidates() {
+
+        const total = filteredCandidates.length;
+
+        const totalPages = Math.max(
+            1,
+            Math.ceil(total / perPage)
+        );
+
+        currentPage = Math.min(currentPage, totalPages);
+
+        const startIndex = (currentPage - 1) * perPage;
+        const endIndex = Math.min(
+            startIndex + perPage,
+            total
+        );
+
+        // Hide every candidate first
+        candidates.forEach(function (candidate) {
+            candidate.hidden = true;
+        });
+
+        // Show candidates in current page only
+        filteredCandidates
+            .slice(startIndex, endIndex)
+            .forEach(function (candidate) {
+                candidate.hidden = false;
+            });
+
+        // Candidate count
+        visibleCount.textContent = total;
+
+        // Empty state
+        noCandidate.style.display =
+            total === 0 ? "block" : "none";
+
+        // Pagination visibility
+        pagination.style.display =
+            total > 0 ? "flex" : "none";
+
+        // Page information
+        pageInfo.textContent = total
+            ? `Showing ${startIndex + 1}-${endIndex} of ${total} candidates`
+            : "Showing 0 candidates";
+
+        // Previous / Next
+        prevBtn.disabled = currentPage <= 1;
+        nextBtn.disabled = currentPage >= totalPages;
+
+        // Clear page number buttons
+        pageNumbers.innerHTML = "";
+
+        // Create page number buttons
+        for (let page = 1; page <= totalPages; page++) {
+
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.className = "eq-page-btn";
+
+            if (page === currentPage) {
+                button.classList.add("active");
+            }
+
+            button.textContent = page;
+
+            button.addEventListener("click", function () {
+
+                currentPage = page;
+
+                renderCandidates();
+
+            });
+
+            pageNumbers.appendChild(button);
+
+        }
+
+    }
+
+
+    /* -------------------------------------
+       SEARCH CANDIDATES
+    ------------------------------------- */
+
+    if (searchInput) {
+
+        searchInput.addEventListener("input", function () {
+
+            const keyword = this.value.trim().toLowerCase();
+
+            filteredCandidates = candidates.filter(function (candidate) {
+
+                const searchText =
+                    candidate.dataset.search || "";
+
+                return searchText.includes(keyword);
+
+            });
+
+            // Reset to first page after search
+            currentPage = 1;
+
+            renderCandidates();
+
+        });
+
+    }
+
+
+    /* -------------------------------------
+       PREVIOUS PAGE
+    ------------------------------------- */
+
+    prevBtn.addEventListener("click", function () {
+
+        if (currentPage > 1) {
+
+            currentPage--;
+
+            renderCandidates();
+
+        }
+
+    });
+
+
+    /* -------------------------------------
+       NEXT PAGE
+    ------------------------------------- */
+
+    nextBtn.addEventListener("click", function () {
+
+        const totalPages = Math.ceil(
+            filteredCandidates.length / perPage
+        );
+
+        if (currentPage < totalPages) {
+
+            currentPage++;
+
+            renderCandidates();
+
+        }
+
+    });
+
+
+    /* -------------------------------------
+       SELECT CANDIDATE
+    ------------------------------------- */
+
+    candidateList.addEventListener("change", function (event) {
+
+        if (event.target.name !== "interview_id") return;
+
+        const selectedCard = event.target.closest(
+            ".eq-candidate-option"
+        );
+
+        if (!selectedCard) return;
+
+        const candidateName = selectedCard.querySelector(
+            ".eq-candidate-name"
+        ).textContent.trim();
+
+        const stage = selectedCard.querySelector(
+            ".eq-stage-badge"
+        ).textContent.trim();
+
+        selectedText.textContent =
+            candidateName + " selected — " + stage;
+
+        selectedInfo.style.display = "block";
+
+    });
+
+
+    // Initial render
+    renderCandidates();
+
+
+    /* =====================================
+       FORM SUBMISSION
+    ====================================== */
+
+    const assignForm = document.getElementById("eqAssignForm");
+
+    if (assignForm) {
+
+        assignForm.addEventListener("submit", function (event) {
+
+            const selectedCandidate = document.querySelector(
+                'input[name="interview_id"]:checked'
+            );
+
+            const selectedTest = document.getElementById("eq_test_id");
+
+            if (!selectedCandidate) {
+
+                event.preventDefault();
+
+                alert("Please select a candidate.");
+
+                return;
+
+            }
+
+            if (!selectedTest || !selectedTest.value) {
+
+                event.preventDefault();
+
+                alert("Please select an EQ Test.");
+
+                return;
+
+            }
+
+            const button = document.getElementById("assignBtn");
+
+            if (button) {
+
+                button.disabled = true;
+
+                button.innerHTML =
+                    '<i class="fa-solid fa-spinner fa-spin"></i> Assigning...';
+
+            }
+
+        });
+
+    }
+
+});
+</script>
+
+{% endblock %}

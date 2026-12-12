@@ -7988,7 +7988,33 @@ def candidate_history(candidate_id):
                     exam_result_map.get(stage)
                     if stage else None
                 )
-                
+
+                        # ------------------------------------------
+            # EQ RECORDS — CANDIDATE EQ ATTEMPTS
+            # ------------------------------------------
+            cur.execute(
+                """
+                SELECT
+                    a.id AS attempt_id,
+                    a.eq_test_id,
+                    s.test_title,
+                    a.interview_stage,
+                    a.status,
+                    a.question_count,
+                    a.created_at,
+                    a.submitted_at
+                FROM public.eq_test_attempts a
+                LEFT JOIN public.eq_test_sets s
+                    ON s.id = a.eq_test_id
+                WHERE a.candidate_id = %s
+                ORDER BY
+                    a.created_at DESC NULLS LAST,
+                    a.id DESC
+                """,
+                (candidate_id,),
+            )
+
+            eq_records = rows_as_dicts(cur)    
             # ------------------------------------------
             # EDIT HISTORY — PAGINATION
             # ------------------------------------------
@@ -8235,6 +8261,7 @@ def candidate_history(candidate_id):
             candidate=candidate,
             history=status_history,
             edit_history=edit_history,
+            eq_records=eq_records,
             edit_page=edit_page,
             edit_total=edit_total,
             edit_total_pages=edit_total_pages,

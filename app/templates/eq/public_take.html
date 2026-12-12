@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EQ Assessment | TalentFlow</title>
+
+<style>
+:root {
+    --primary: #6258d9;
+    --primary-dark: #5046c4;
+    --primary-soft: #f0efff;
+    --text: #20243a;
+    --muted: #8490a5;
+    --border: #e9eaf2;
+    --bg: #f6f7fb;
+    --white: #ffffff;
+    --success: #15966b;
+    --danger: #dc5252;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 30px 18px 100px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+
+button {
+    font-family: inherit;
+}
+
+.container {
+    width: 100%;
+    max-width: 940px;
+    margin: auto;
+}
+
+/* =========================
+   TOP BAR
+========================= */
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 25px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-icon {
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    color: #fff;
+    font-size: 19px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #7168eb, #5147c5);
+    box-shadow: 0 6px 16px #6258d935;
+}
+
+.brand-name {
+    font-size: 16px;
+    font-weight: 850;
+    letter-spacing: -.3px;
+}
+
+.brand-subtitle {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.secure-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 13px;
+    border-radius: 30px;
+    background: #eaf8f2;
+    color: var(--success);
+    border: 1px solid #d8f0e5;
+    font-size: 11px;
+    font-weight: 750;
+}
+
+/* =========================
+   HERO
+========================= */
+
+.hero {
+    position: relative;
+    overflow: hidden;
+    padding: 30px;
+    margin-bottom: 20px;
+    border-radius: 22px;
+    color: #fff;
+    background: linear-gradient(115deg, #4e46bd 0%, #665ddd 55%, #8278ed 100%);
+    box-shadow: 0 12px 30px #5148c725;
+}
+
+.hero::before,
+.hero::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: #ffffff0d;
+    pointer-events: none;
+}
+
+.hero::before {
+    width: 280px;
+    height: 280px;
+    right: -80px;
+    top: -155px;
+}
+
+.hero::after {
+    width: 180px;
+    height: 180px;
+    right: 100px;
+    bottom: -130px;
+}
+
+.hero-content {
+    position: relative;
+    z-index: 1;
+}
+
+.hero-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    color: #e5e2ff;
+    text-transform: uppercase;
+}
+
+.hero h1 {
+    margin: 12px 0 7px;
+    font-size: 29px;
+    font-weight: 850;
+    letter-spacing: -.7px;
+}
+
+.hero-description {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.8;
+    color: #e5e3ff;
+}
+
+.candidate-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 35px;
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #ffffff2b;
+}
+
+.info-item small {
+    display: block;
+    margin-bottom: 7px;
+    color: #d9d6ff;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.info-item strong {
+    font-size: 13px;
+    font-weight: 750;
+}
+
+/* =========================
+   PROGRESS CARD
+========================= */
+
+.progress-card {
+    padding: 22px 24px;
+    margin-bottom: 25px;
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    background: var(--white);
+    box-shadow: 0 4px 18px #20243a05;
+}
+
+.progress-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+.progress-title {
+    font-size: 13px;
+    font-weight: 850;
+}
+
+.page-counter {
+    padding: 7px 12px;
+    border-radius: 30px;
+    color: var(--primary);
+    background: var(--primary-soft);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.progress-track {
+    width: 100%;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #eff0f6;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 20px;
+    background: linear-gradient(90deg, #6258d9, #a49cff);
+    transition: width .35s ease;
+}
+
+.progress-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 11px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+/* =========================
+   PAGE SECTIONS
+========================= */
+
+.page-section {
+    display: none;
+}
+
+.page-section.active {
+    display: block;
+    animation: pageIn .25s ease;
+}
+
+@keyframes pageIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 28px 2px 14px;
+}
+
+.section-heading h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 850;
+}
+
+.section-heading span {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+/* =========================
+   QUESTION CARD (UPDATED UI)
+========================= */
+
+.question-card {
+    padding: 18px 20px;
+    margin-bottom: 14px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--white);
+    box-shadow: 0 3px 14px #20243a05;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.question-card:focus-within {
+    border-color: #b8b2f5;
+    box-shadow: 0 6px 20px #6258d912;
+}
+
+.question-card:has(input:checked) {
+    border-color: #d6d2fa;
+    background: #fcfcff;
+}
+
+.question-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 8px;
+    margin-bottom: 14px;
+    text-align: left;
+}
+
+.question-number {
+    flex-shrink: 0;
+    white-space: nowrap;
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 900;
+    line-height: 1.75;
+}
+
+.question-text {
+    flex: 1;
+    min-width: 0;
+    color: #20243a;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.75;
+    text-align: left;
+    word-break: break-word;
+}
+
+/* =========================
+   COMPACT SCORE OPTIONS
+========================= */
+
+.options {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.option {
+    position: relative;
+    display: flex;
+    min-height: 68px;
+    padding: 8px 6px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border: 1px solid #e6e8f2;
+    border-radius: 11px;
+    background: #fff;
+    cursor: pointer;
+    text-align: center;
+    transition: .18s ease;
+}
+
+.option:hover {
+    border-color: #aba4f2;
+    background: #faf9ff;
+    transform: translateY(-1px);
+}
+
+.option:has(input:checked) {
+    border: 1.5px solid var(--primary);
+    background: var(--primary-soft);
+    box-shadow: 0 3px 10px #6258d91a;
+}
+
+.option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.option-score {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: #f1f2f7;
+    color: #596176;
+    font-size: 12px;
+    font-weight: 850;
+    transition: .18s;
+}
+
+.option:has(input:checked) .option-score {
+    color: #fff;
+    background: var(--primary);
+}
+
+.option-label {
+    color: #6f788d;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.option:has(input:checked) .option-label {
+    color: var(--primary-dark);
+    font-weight: 800;
+}
+
+/* =========================
+   VALIDATION
+========================= */
+
+.validation-message {
+    display: none;
+    padding: 13px 16px;
+    margin: 15px 0;
+    border: 1px solid #f5d6d6;
+    border-radius: 11px;
+    background: #fff3f3;
+    color: var(--danger);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+/* =========================
+   STICKY NAVIGATION
+========================= */
+
+.navigation-wrapper {
+    position: sticky;
+    bottom: 12px;
+    z-index: 10;
+    margin-top: 25px;
+}
+
+.navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid #e7e7f0;
+    border-radius: 16px;
+    background: #ffffffed;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 8px 30px #20243a13;
+}
+
+.nav-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 125px;
+    padding: 13px 19px;
+    border: 0;
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 850;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.previous-button {
+    color: #596176;
+    background: #f0f1f6;
+}
+
+.previous-button:hover {
+    background: #e6e7ef;
+}
+
+.next-button,
+.submit-button {
+    color: #fff;
+    background: var(--primary);
+    box-shadow: 0 5px 13px #6258d930;
+}
+
+.next-button:hover,
+.submit-button:hover {
+    background: var(--primary-dark);
+    transform: translateY(-1px);
+}
+
+.nav-center {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+}
+
+/* =========================
+   FOOTER
+========================= */
+
+.footer {
+    margin-top: 30px;
+    color: #9299aa;
+    font-size: 10px;
+    line-height: 1.9;
+    text-align: center;
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media(max-width:650px) {
+    body {
+        padding: 18px 12px 90px;
+    }
+
+    .topbar {
+        margin-bottom: 17px;
+    }
+
+    .brand-icon {
+        width: 41px;
+        height: 41px;
+    }
+
+    .brand-name {
+        font-size: 14px;
+    }
+
+    .secure-label {
+        padding: 7px 9px;
+        font-size: 9px;
+    }
+
+    .hero {
+        padding: 23px 19px;
+        border-radius: 17px;
+    }
+
+    .hero h1 {
+        font-size: 24px;
+    }
+
+    .candidate-info {
+        gap: 20px;
+    }
+
+    .progress-card {
+        padding: 18px;
+    }
+
+    .question-card {
+        padding: 15px 13px;
+        border-radius: 14px;
+    }
+
+    .question-heading {
+        gap: 6px;
+        margin-bottom: 12px;
+    }
+
+    .question-number,
+    .question-text {
+        font-size: 13px;
+    }
+
+    .options {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+    }
+
+    .option {
+        min-height: 56px;
+        padding: 7px 6px;
+        gap: 3px;
+    }
+
+    .option-score {
+        width: 24px;
+        height: 24px;
+        font-size: 11px;
+    }
+
+    .option-label {
+        font-size: 9.5px;
+    }
+
+    .option:last-child {
+        grid-column: span 2;
+    }
+
+    .navigation {
+        padding: 11px;
+        gap: 7px;
+    }
+
+    .nav-button {
+        min-width: 0;
+        padding: 12px 13px;
+        font-size: 11px;
+    }
+
+    .nav-center {
+        font-size: 10px;
+    }
+}
+
+@media(max-width:360px) {
+    .secure-label {
+        font-size: 8px;
+    }
+
+    .nav-button {
+        padding: 11px 9px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- TOP BAR -->
+    <div class="topbar">
+
+        <div class="brand">
+            <div class="brand-icon">EQ</div>
+
+            <div>
+                <div class="brand-name">TalentFlow</div>
+                <div class="brand-subtitle">Candidate Assessment Portal</div>
+            </div>
+        </div>
+
+        <div class="secure-label">
+            <span>●</span> Secure Assessment
+        </div>
+
+    </div>
+
+    <!-- HERO -->
+    <div class="hero">
+        <div class="hero-content">
+
+            <div class="hero-label">
+                Emotional Intelligence Assessment
+            </div>
+
+            <h1>EQ Test</h1>
+
+            <p class="hero-description">
+                Please answer each question honestly based on your personal experience.
+            </p>
+
+            <div class="candidate-info">
+
+                <div class="info-item">
+                    <small>CANDIDATE</small>
+                    <strong>{{ attempt.candidate_name or 'Candidate' }}</strong>
+                </div>
+
+                <div class="info-item">
+                    <small>TOTAL QUESTIONS</small>
+                    <strong>{{ questions|length }}</strong>
+                </div>
+
+                <div class="info-item">
+                    <small>ASSESSMENT TYPE</small>
+                    <strong>EQ Evaluation</strong>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <!-- PROGRESS -->
+    <div class="progress-card">
+
+        <div class="progress-top">
+            <div class="progress-title">
+                Assessment Progress
+            </div>
+
+            <div class="page-counter" id="pageCounter">
+                Page 1 of 1
+            </div>
+        </div>
+
+        <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <div class="progress-meta">
+            <span id="answeredCount">0 questions answered</span>
+            <span id="progressPercent">0% completed</span>
+        </div>
+
+    </div>
+
+    <!-- FORM -->
+    <form method="POST" id="eqForm">
+
+        {% for question in questions %}
+
+            {% if loop.first or loop.index0 % 5 == 0 %}
+
+            <div class="page-section {% if loop.first %}active{% endif %}"
+                 data-page="{{ (loop.index0 // 5) + 1 }}">
+
+                <div class="section-heading">
+                    <h2>Assessment Questions</h2>
+
+                    <span>
+                        Questions {{ loop.index }}–{{ [loop.index0 + 5, questions|length]|min }}
+                    </span>
+                </div>
+
+            {% endif %}
+
+            <div class="question-card">
+
+                <div class="question-heading">
+
+                    <span class="question-number">{{ question.question_number or loop.index }}.</span>
+                    <div class="question-text">{{ question.question_text }}</div>
+
+                </div>
+
+                <div class="options">
+
+                    {% for score in score_options %}
+
+                    <label class="option">
+
+                        <input
+                            type="radio"
+                            name="answer_{{ question.question_id }}"
+                            value="{{ score }}"
+                            {% if previous_answers and previous_answers.get('answer_' ~ question.question_id) == score|string %}
+                                checked
+                            {% endif %}
+                            required
+                        >
+
+                        <span class="option-score">
+                            {{ score }}
+                        </span>
+
+                        <span class="option-label">
+
+                            {% if score == 0 %}
+                                လုံးဝမတူ
+                            {% elif score == 2 %}
+                                မတူသလောက်
+                            {% elif score == 4 %}
+                                တစ်ခါတစ်ရံတူ
+                            {% elif score == 6 %}
+                                အတော်တူ
+                            {% else %}
+                                လုံးဝတူ
+                            {% endif %}
+
+                        </span>
+
+                    </label>
+
+                    {% endfor %}
+
+                </div>
+
+            </div>
+
+            {% if loop.last or loop.index % 5 == 0 %}
+            </div>
+            {% endif %}
+
+        {% endfor %}
+
+        <div class="validation-message" id="validationMessage">
+            Please answer all questions before continuing.
+        </div>
+
+        <!-- NAVIGATION -->
+        <div class="navigation-wrapper">
+
+            <div class="navigation">
+
+                <button
+                    type="button"
+                    class="nav-button previous-button"
+                    id="previousButton"
+                    onclick="changePage(-1)"
+                >
+                    ← Previous
+                </button>
+
+                <div class="nav-center" id="navCenter">
+                    Page 1 / 1
+                </div>
+
+                <button
+                    type="button"
+                    class="nav-button next-button"
+                    id="nextButton"
+                    onclick="changePage(1)"
+                >
+                    Next →
+                </button>
+
+                <button
+                    type="submit"
+                    class="nav-button submit-button"
+                    id="submitButton"
+                    style="display:none;"
+                >
+                    Submit Assessment →
+                </button>
+
+            </div>
+
+        </div>
+
+    </form>
+
+    <div class="footer">
+        TalentFlow Recruitment Management System
+        <br>
+        Please ensure all answers are completed before submission.
+    </div>
+
+</div>
+
+<script>
+const form = document.getElementById("eqForm");
+
+const pages = Array.from(
+    document.querySelectorAll(".page-section")
+);
+
+const previousButton = document.getElementById("previousButton");
+const nextButton = document.getElementById("nextButton");
+const submitButton = document.getElementById("submitButton");
+
+const pageCounter = document.getElementById("pageCounter");
+const navCenter = document.getElementById("navCenter");
+const progressFill = document.getElementById("progressFill");
+const answeredCount = document.getElementById("answeredCount");
+const progressPercent = document.getElementById("progressPercent");
+const validationMessage = document.getElementById("validationMessage");
+
+const totalPages = pages.length;
+
+const totalQuestions = form.querySelectorAll(
+    ".question-card"
+).length;
+
+let currentPage = 0;
+
+/* =========================
+   PROGRESS UPDATE
+========================= */
+
+function updateProgress() {
+
+    const answered = form.querySelectorAll(
+        '.question-card input[type="radio"]:checked'
+    ).length;
+
+    const percent = totalQuestions
+        ? Math.round((answered / totalQuestions) * 100)
+        : 0;
+
+    answeredCount.textContent =
+        answered + " / " + totalQuestions + " questions answered";
+
+    progressPercent.textContent =
+        percent + "% completed";
+
+    progressFill.style.width =
+        percent + "%";
+}
+
+/* =========================
+   SHOW PAGE
+========================= */
+
+function showPage(index) {
+
+    currentPage = index;
+
+    pages.forEach((page, i) => {
+        page.classList.toggle(
+            "active",
+            i === currentPage
+        );
+    });
+
+    const pageNumber = currentPage + 1;
+
+    pageCounter.textContent =
+        "Page " + pageNumber + " of " + totalPages;
+
+    navCenter.textContent =
+        "Page " + pageNumber + " / " + totalPages;
+
+    previousButton.style.visibility =
+        currentPage === 0 ? "hidden" : "visible";
+
+    nextButton.style.display =
+        currentPage === totalPages - 1 ? "none" : "inline-flex";
+
+    submitButton.style.display =
+        currentPage === totalPages - 1 ? "inline-flex" : "none";
+
+    validationMessage.style.display = "none";
+
+    updateProgress();
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
+}
+
+/* =========================
+   VALIDATE CURRENT PAGE
+========================= */
+
+function validateCurrentPage() {
+
+    const currentQuestions =
+        pages[currentPage].querySelectorAll(".question-card");
+
+    for (const question of currentQuestions) {
+
+        const selected = question.querySelector(
+            'input[type="radio"]:checked'
+        );
+
+        if (!selected) {
+
+            validationMessage.textContent =
+                "Please answer all questions on this page before continuing.";
+
+            validationMessage.style.display = "block";
+
+            question.scrollIntoView({
+                behavior: "smooth",
+                block: "center"
+            });
+
+            return false;
+        }
+    }
+
+    validationMessage.style.display = "none";
+
+    return true;
+}
+
+/* =========================
+   PAGE NAVIGATION
+========================= */
+
+function changePage(direction) {
+
+    if (direction > 0 && !validateCurrentPage()) {
+        return;
+    }
+
+    const nextIndex = currentPage + direction;
+
+    if (nextIndex >= 0 && nextIndex < totalPages) {
+        showPage(nextIndex);
+    }
+}
+
+/* =========================
+   RADIO CHANGE
+========================= */
+
+form.addEventListener("change", function(event) {
+
+    if (event.target.matches('input[type="radio"]')) {
+
+        updateProgress();
+
+        validationMessage.style.display = "none";
+    }
+
+});
+
+/* =========================
+   FINAL SUBMIT VALIDATION
+========================= */
+
+form.addEventListener("submit", function(event) {
+
+    for (const page of pages) {
+
+        const questions =
+            page.querySelectorAll(".question-card");
+
+        for (const question of questions) {
+
+            const selected = question.querySelector(
+                'input[type="radio"]:checked'
+            );
+
+            if (!selected) {
+
+                event.preventDefault();
+
+                const pageIndex = pages.indexOf(page);
+
+                showPage(pageIndex);
+
+                validationMessage.textContent =
+                    "Please answer all questions before submitting your assessment.";
+
+                validationMessage.style.display = "block";
+
+                question.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center"
+                });
+
+                return;
+            }
+        }
+    }
+
+    if (!confirm(
+        "Are you sure you want to submit your EQ Test? You cannot submit again."
+    )) {
+        event.preventDefault();
+    }
+
+});
+
+/* INITIALIZE */
+
+if (totalPages > 0) {
+    showPage(0);
+} else {
+    validationMessage.textContent =
+        "No questions are available for this assessment.";
+
+    validationMessage.style.display = "block";
+    nextButton.disabled = true;
+}
+
+</script>
+
+</body>
+</html>

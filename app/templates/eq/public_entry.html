@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EQ Test Entry</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: #f5f6fb;
+    font-family: Arial, sans-serif;
+    color: #1e293b;
+}
+
+.card {
+    width: 100%;
+    max-width: 520px;
+    background: white;
+    padding: 30px;
+    border-radius: 18px;
+    box-shadow: 0 10px 35px #1e293b10;
+}
+
+h2 {
+    margin-top: 0;
+    font-size: 25px;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    background: #635bdb;
+    border: 0;
+    border-radius: 10px;
+    color: white;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #5148c7;
+}
+
+.muted {
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.info {
+    padding: 14px;
+    background: #f1f0ff;
+    color: #4942a5;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.7;
+    margin: 18px 0;
+}
+
+.status {
+    padding: 12px;
+    border-radius: 10px;
+    background: #ecfdf5;
+    color: #15803d;
+    font-weight: 600;
+    margin: 18px 0;
+}
+
+hr {
+    border: 0;
+    border-top: 1px solid #edf0f5;
+    margin: 22px 0;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+    <h2>EQ Test</h2>
+
+    <p class="muted">
+        Candidate:
+        <strong>{{ attempt.candidate_name }}</strong>
+    </p>
+
+    <p class="muted">
+        Test:
+        <strong>{{ attempt.test_title }}</strong>
+    </p>
+
+    <p class="muted">
+        Questions: {{ attempt.question_count }}
+    </p>
+
+    <hr>
+
+    {% if can_start %}
+
+        <div class="status">
+            Your EQ Test is available.
+        </div>
+
+        <p class="muted">
+            You can start your EQ Test now.
+        </p>
+
+        <div class="info">
+            Please make sure you are ready before starting.
+            Once started, complete and submit your answers.
+        </div>
+
+        <form method="POST">
+            <button type="submit">
+                Start EQ Test
+            </button>
+        </form>
+
+    {% else %}
+
+        <h3>Not Available Yet</h3>
+
+        <p class="muted">
+            You cannot start this EQ Test before your scheduled
+            First Interview time.
+        </p>
+
+        <div class="info">
+            <strong>Scheduled Interview</strong><br>
+
+            {{ attempt.interview_date }}
+            {{ attempt.interview_time }}
+            (Myanmar Time)
+        </div>
+
+        <p class="muted">
+            Please open this link again at or after your
+            scheduled interview time.
+        </p>
+
+    {% endif %}
+
+</div>
+
+</body>
+</html>

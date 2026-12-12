@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+
+{% block title %}EQ Result Details{% endblock %}
+
+{% block page_heading %}EQ Result Details{% endblock %}
+
+{% block page_subtitle %}
+Candidate answers, score breakdown and behavioral suggestion.
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .eq-detail-page {
+        --primary: #635bdb;
+        --primary-soft: #f1f0ff;
+        --text: #1e293b;
+        --muted: #64748b;
+        --border: #e8eaf0;
+        --surface: #ffffff;
+        color: var(--text);
+    }
+
+    .eq-top-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+        flex-wrap: wrap;
+    }
+
+    .eq-back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 14px;
+        border-radius: 9px;
+        background: #fff;
+        border: 1px solid var(--border);
+        color: var(--text);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .eq-back-btn:hover {
+        background: #f8fafc;
+    }
+
+    .eq-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 15px;
+        padding: 20px;
+        margin-bottom: 18px;
+    }
+
+    .eq-card h3 {
+        margin: 0 0 14px;
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    .eq-info-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .eq-info-box {
+        background: #f8fafc;
+        border: 1px solid #edf0f5;
+        border-radius: 11px;
+        padding: 13px;
+    }
+
+    .eq-info-box small {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        margin-bottom: 4px;
+    }
+
+    .eq-info-box strong {
+        font-size: 14px;
+    }
+
+    .eq-suggestion-box {
+        background: var(--primary-soft);
+        border: 1px solid #d7d4fa;
+        border-radius: 12px;
+        padding: 16px;
+    }
+
+    .eq-suggestion-badge {
+        display: inline-block;
+        background: var(--primary);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 5px 11px;
+        border-radius: 20px;
+        margin-bottom: 8px;
+    }
+
+    .eq-suggestion-text {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.8;
+        color: #20243a;
+        font-weight: 600;
+    }
+
+    .eq-cat-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 14px;
+    }
+
+    .eq-cat-card {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 13px;
+        background: #fff;
+    }
+
+    .eq-cat-card.over-30 {
+        border-color: #635bdb;
+        background: #faf9ff;
+    }
+
+    .eq-cat-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: #334155;
+        min-height: 34px;
+    }
+
+    .eq-cat-score {
+        font-size: 22px;
+        font-weight: 800;
+        color: var(--primary);
+        margin: 6px 0;
+    }
+
+    .eq-cat-qs {
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 1.5;
+    }
+
+    .eq-answer-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .eq-answer-table th,
+    .eq-answer-table td {
+        padding: 12px 14px;
+        border-bottom: 1px solid #edf0f4;
+        font-size: 13px;
+        text-align: left;
+    }
+
+    .eq-answer-table th {
+        background: #f8fafc;
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+    }
+
+    .eq-score-pill {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 20px;
+        background: var(--primary-soft);
+        color: var(--primary);
+        font-weight: 700;
+        font-size: 12px;
+    }
+
+    @media (max-width: 950px) {
+
+        .eq-info-grid,
+        .eq-cat-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 520px) {
+
+        .eq-info-grid,
+        .eq-cat-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="eq-detail-page">
+
+    <!-- CANDIDATE & TEST SUMMARY -->
+    <div class="eq-card">
+        <h3>Attempt Information</h3>
+        <div class="eq-info-grid">
+            <div class="eq-info-box">
+                <small>Candidate</small>
+                <strong>{{ attempt.candidate_name or 'Unknown Candidate' }} (ID: {{ attempt.candidate_id }})</strong>
+            </div>
+
+            <div class="eq-info-box">
+                <small>EQ Test</small>
+                <strong>{{ attempt.test_title }}</strong>
+            </div>
+
+            <div class="eq-info-box">
+                <small>Status</small>
+                <strong>{{ attempt.status|replace('_', ' ')|title }}</strong>
+            </div>
+
+            <div class="eq-info-box">
+                <small>Total Score</small>
+                <strong>{{ attempt.total_score }} / {{ attempt.question_count * 8 }}</strong>
+            </div>
+        </div>
+
+        {% if qr_url %}
+        <div style="margin-top:16px;display:flex;align-items:center;gap:14px;">
+            <img src="{{ qr_url }}" alt="QR Code"
+                style="width:84px;height:84px;border:1px solid #e8eaf0;border-radius:10px;padding:4px;">
+            <div style="font-size:12px;color:#64748b;">
+                <div><strong>QR Code</strong></div>
+                {% if public_url %}
+                <div style="word-break:break-all;margin-top:4px;">{{ public_url }}</div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- SUGGESTION & PDF TABLE BREAKDOWN -->
+    <div class="eq-card">
+        <h3>EQ Result Suggestion &amp; Category Score</h3>
+
+        {% if attempt.status == 'completed' %}
+        <div class="eq-suggestion-box">
+            <div class="eq-suggestion-badge">{{ evaluation.summary_level }}</div>
+            <p class="eq-suggestion-text">{{ evaluation.suggestion }}</p>
+        </div>
+        {% else %}
+        <p style="color:#64748b;margin:0;">Candidate has not completed the EQ Test yet.</p>
+        {% endif %}
+
+        <div class="eq-cat-grid">
+            {% for cat in evaluation.categories %}
+            <div class="eq-cat-card {% if cat.total > 30 %}over-30{% endif %}">
+                <div class="eq-cat-title">{{ cat.title }}</div>
+                <div class="eq-cat-score">{{ cat.total }}</div>
+                <div class="eq-cat-qs">
+                    {% for q_item in cat.questions %}
+                    Q{{ q_item.question_number }}: <strong>{{ q_item.score }}</strong>{% if not loop.last %}, {% endif
+                    %}
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="eq-card">
+        <h3>Score Result Information</h3><br>
+        <div class="eq-suggestion-box">
+            <p class="eq-suggestion-text">အမှတ်(၃၀)နှင့်အထက်ကျော်သော ကော်လံတွင် တည်ရှိပါက ၎င်းကော်လံတွင်ရှိနေသော
+                အမူအကျင့်ရှိသူ ဖြစ်ပါသည်။</p>
+        </div><br>
+        <div class="eq-suggestion-box">
+            <p class="eq-suggestion-text">ကော်လံနှစ်မျိုးနှင့်အထက် အမှတ် (၃၀)ကျော်ရရှိပါက လုပ်ငန်းခွင်တွင် အတော်အသင့်
+                အဓိကကျသူဟု ဆိုနိုင် ပါသည်</p>
+        </div><br>
+        <div class="eq-suggestion-box">
+            <p class="eq-suggestion-text">အမြင့်ဆုံးအမှန်မှာ အမှတ် (၂၅)နှင့်(၃၀) ကြားတွင်သာရှိပါက
+                အဆိုပါအမှတ်ရှိသောကော်လံမှ အမူအကျင့်ကို နှစ်သက်သူအဆင့်ရှိသူဟု သတ်မှတ်နိုင်ပါသည်။</p>
+        </div><br>
+        <div class="eq-suggestion-box">
+            <p class="eq-suggestion-text">(၂၅)မှတ်အာက် အမှတ်များသာရသူဖြစ်ပါက အာရုံစူးစိုက်မှုကောင်းပြီး၊ မိမိအလုပ်၊
+                မိမိကိစ္စကိုသာ စိတ်ဝင်စား တတ်သူတွေဖြစ်တယ်။ အခြားသူများ၏ကိစ္စဆိုလျှင် စိတ်ဝင်စားတတ်သူတွေ မဟုတ်ပါ။</p>
+        </div>
+    </div>
+    <!-- QUESTIONS & ANSWERS -->
+    <div class="eq-card">
+        <h3>Answered Questions</h3>
+        <div style="overflow-x:auto;">
+            <table class="eq-answer-table">
+                <thead>
+                    <tr>
+                        <th style="width:70px;">No.</th>
+                        <th>Question</th>
+                        <th style="width:160px;">Selected Answer</th>
+                        <th style="width:100px;">Score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in detailed_answers %}
+                    <tr>
+                        <td><strong>{{ item.question_number }}.</strong></td>
+                        <td>{{ item.question_text }}</td>
+                        <td>{{ item.score_label }}</td>
+                        <td>
+                            <span class="eq-score-pill">
+                                {{ item.score if item.score is not none else '-' }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" style="text-align:center;color:#94a3b8;padding:24px;">
+                            No question answers found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="eq-top-actions">
+        <a href="{{ url_for('eq.eq_results') }}" class="eq-back-btn">
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Results
+        </a>
+
+        {% if public_url %}
+        <a href="{{ public_url }}" target="_blank" class="eq-back-btn">
+            <i class="fa-solid fa-up-right-from-square"></i>
+            Open Candidate Link
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

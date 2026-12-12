@@ -1,0 +1,663 @@
+
+{% extends "base.html" %}
+
+{% block title %}Edit EQ Test{% endblock %}
+
+{% block page_heading %}Edit EQ Test{% endblock %}
+
+{% block page_subtitle %}
+Update EQ Test information and manage questions.
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.eq-edit-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    color: #1e293b;
+}
+
+.eq-card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 22px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .04);
+}
+
+.eq-card-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    color: #1e293b;
+}
+
+.eq-form-group {
+    margin-bottom: 18px;
+}
+
+.eq-form-group label {
+    display: block;
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 8px;
+    color: #334155;
+}
+
+.eq-form-group input,
+.eq-form-group textarea,
+.eq-form-group select {
+    width: 100%;
+    border: 1px solid #dbe1ea;
+    border-radius: 9px;
+    padding: 11px 13px;
+    font-size: 14px;
+    outline: none;
+    background: #fff;
+    color: #1e293b;
+}
+
+.eq-form-group input:focus,
+.eq-form-group textarea:focus,
+.eq-form-group select:focus {
+    border-color: #635bdb;
+    box-shadow: 0 0 0 3px rgba(99, 91, 219, .10);
+}
+
+.eq-form-group textarea {
+    min-height: 75px;
+    resize: vertical;
+}
+
+.eq-question-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.eq-question-header h3 {
+    font-size: 17px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.eq-question-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 15px;
+    border: 1px solid #e5e7eb;
+    border-radius: 11px;
+    margin-bottom: 12px;
+    background: #fafbff;
+}
+
+.eq-question-number {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eeedff;
+    color: #5148c7;
+    font-weight: 700;
+    font-size: 14px;
+}
+
+.eq-question-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.eq-question-input textarea {
+    width: 100%;
+    min-height: 65px;
+    border: 1px solid #dbe1ea;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    resize: vertical;
+}
+
+.eq-question-input textarea:focus {
+    outline: none;
+    border-color: #635bdb;
+    box-shadow: 0 0 0 3px rgba(99, 91, 219, .10);
+}
+
+.eq-remove-btn {
+    border: 1px solid #fecaca;
+    background: #fff1f2;
+    color: #dc2626;
+    border-radius: 8px;
+    padding: 9px 11px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.eq-remove-btn:hover {
+    background: #ffe4e6;
+}
+
+.eq-add-btn {
+    border: 1px solid #c7d2fe;
+    background: #eef2ff;
+    color: #4f46e5;
+    border-radius: 9px;
+    padding: 10px 15px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.eq-add-btn:hover {
+    background: #e0e7ff;
+}
+
+.eq-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 22px;
+}
+
+.eq-action-right {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.eq-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 11px 18px;
+    border-radius: 9px;
+    border: none;
+    text-decoration: none;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.eq-btn-primary {
+    background: #635bdb;
+    color: #fff;
+}
+
+.eq-btn-primary:hover {
+    background: #5148c7;
+    color: #fff;
+}
+
+.eq-btn-secondary {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.eq-btn-secondary:hover {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.eq-help-text {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 6px;
+}
+
+.eq-empty {
+    text-align: center;
+    padding: 25px;
+    color: #64748b;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+}
+
+@media (max-width: 650px) {
+    .eq-card {
+        padding: 17px;
+    }
+
+    .eq-question-row {
+        gap: 8px;
+        padding: 10px;
+    }
+
+    .eq-question-number {
+        width: 32px;
+        height: 32px;
+        flex-basis: 32px;
+    }
+
+    .eq-remove-btn {
+        padding: 8px;
+    }
+}
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<div class="eq-edit-page">
+
+    <form
+        method="POST"
+        action="{{ url_for('eq.eq_edit', test_id=test.id) }}"
+        id="eqEditForm"
+    >
+
+        <!-- TEST INFORMATION -->
+        <div class="eq-card">
+
+            <div class="eq-card-title">
+                EQ Test Information
+            </div>
+
+            <div class="eq-form-group">
+
+                <label for="test_title">
+                    Test Title <span style="color:red;">*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="test_title"
+                    name="test_title"
+                    value="{{ test.test_title }}"
+                    placeholder="Enter EQ Test title"
+                    required
+                    maxlength="255"
+                >
+
+            </div>
+
+
+            <div class="eq-form-group">
+
+                <label for="description">
+                    Description
+                </label>
+
+                <textarea
+                    id="description"
+                    name="description"
+                    placeholder="Enter test description"
+                >{{ test.description or '' }}</textarea>
+
+            </div>
+
+
+            <div class="eq-form-group">
+
+                <label for="status">
+                    Status
+                </label>
+
+                <select
+                    id="status"
+                    name="status"
+                >
+                    <option
+                        value="active"
+                        {% if test.status == 'active' %}selected{% endif %}
+                    >
+                        Active
+                    </option>
+
+                    <option
+                        value="inactive"
+                        {% if test.status == 'inactive' %}selected{% endif %}
+                    >
+                        Inactive
+                    </option>
+                </select>
+
+            </div>
+
+        </div>
+
+
+        <!-- QUESTIONS -->
+        <div class="eq-card">
+
+            <div class="eq-question-header">
+
+                <h3>EQ Test Questions</h3>
+
+                <button
+                    type="button"
+                    class="eq-add-btn"
+                    id="addQuestionBtn"
+                >
+                    + Add Question
+                </button>
+
+            </div>
+
+            <p class="eq-help-text" style="margin-bottom:18px;">
+                Existing question IDs are preserved when you edit.
+                Removing a question will remove it from the current test.
+                Previous candidate answers are stored separately.
+            </p>
+
+
+            <div id="questionContainer">
+
+                {% for question in questions %}
+
+                <div class="eq-question-row">
+
+                    <div class="eq-question-number">
+                        {{ loop.index }}
+                    </div>
+
+                    <input
+                        type="hidden"
+                        name="question_id[]"
+                        value="{{ question.id }}"
+                    >
+
+                    <div class="eq-question-input">
+
+                        <textarea
+                            name="question_text[]"
+                            placeholder="Enter question {{ loop.index }}"
+                            required
+                        >{{ question.question_text }}</textarea>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        class="eq-remove-btn"
+                        onclick="removeQuestion(this)"
+                    >
+                        Remove
+                    </button>
+
+                </div>
+
+                {% endfor %}
+
+            </div>
+
+
+            <div
+                class="eq-empty"
+                id="emptyQuestionMessage"
+                style="display:none;"
+            >
+                No questions added. Please add at least one question.
+            </div>
+
+        </div>
+
+
+        <!-- ACTIONS -->
+        <div class="eq-actions">
+
+            <a
+                href="{{ url_for('eq.eq_list') }}"
+                class="eq-btn eq-btn-secondary"
+            >
+                Cancel
+            </a>
+
+            <div class="eq-action-right">
+
+                <button
+                    type="submit"
+                    class="eq-btn eq-btn-primary"
+                    id="saveEqBtn"
+                >
+                    Save Changes
+                </button>
+
+            </div>
+
+        </div>
+
+    </form>
+
+</div>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const container = document.getElementById(
+        "questionContainer"
+    );
+
+    const addButton = document.getElementById(
+        "addQuestionBtn"
+    );
+
+    const emptyMessage = document.getElementById(
+        "emptyQuestionMessage"
+    );
+
+    const form = document.getElementById(
+        "eqEditForm"
+    );
+
+
+    // ==========================================
+    // UPDATE QUESTION NUMBERS
+    // ==========================================
+
+    function updateQuestionNumbers() {
+
+        const rows = container.querySelectorAll(
+            ".eq-question-row"
+        );
+
+        rows.forEach(function (row, index) {
+
+            const number = row.querySelector(
+                ".eq-question-number"
+            );
+
+            const textarea = row.querySelector(
+                'textarea[name="question_text[]"]'
+            );
+
+            number.textContent = index + 1;
+
+            textarea.placeholder =
+                "Enter question " + (index + 1);
+
+        });
+
+        emptyMessage.style.display =
+            rows.length === 0 ? "block" : "none";
+    }
+
+
+    // ==========================================
+    // ADD NEW QUESTION
+    // ==========================================
+
+    function addQuestion() {
+
+        const row = document.createElement("div");
+
+        row.className = "eq-question-row";
+
+
+        const number = document.createElement("div");
+
+        number.className = "eq-question-number";
+
+
+        // Empty ID means this is a new question.
+        const hiddenId = document.createElement("input");
+
+        hiddenId.type = "hidden";
+
+        hiddenId.name = "question_id[]";
+
+        hiddenId.value = "";
+
+
+        const inputWrapper = document.createElement("div");
+
+        inputWrapper.className = "eq-question-input";
+
+
+        const textarea = document.createElement("textarea");
+
+        textarea.name = "question_text[]";
+
+        textarea.placeholder = "Enter new question";
+
+        textarea.required = true;
+
+
+        const removeButton = document.createElement("button");
+
+        removeButton.type = "button";
+
+        removeButton.className = "eq-remove-btn";
+
+        removeButton.textContent = "Remove";
+
+        removeButton.addEventListener(
+            "click",
+            function () {
+                removeQuestion(removeButton);
+            }
+        );
+
+
+        inputWrapper.appendChild(textarea);
+
+        row.appendChild(number);
+
+        row.appendChild(hiddenId);
+
+        row.appendChild(inputWrapper);
+
+        row.appendChild(removeButton);
+
+        container.appendChild(row);
+
+
+        updateQuestionNumbers();
+
+        textarea.focus();
+    }
+
+
+    // ==========================================
+    // REMOVE QUESTION
+    // ==========================================
+
+    window.removeQuestion = function (button) {
+
+        const row = button.closest(
+            ".eq-question-row"
+        );
+
+        if (!row) {
+            return;
+        }
+
+        row.remove();
+
+        updateQuestionNumbers();
+    };
+
+
+    // ==========================================
+    // BUTTON EVENTS
+    // ==========================================
+
+    addButton.addEventListener(
+        "click",
+        addQuestion
+    );
+
+
+    // ==========================================
+    // FORM VALIDATION
+    // ==========================================
+
+    form.addEventListener("submit", function (event) {
+
+        const title = document.getElementById(
+            "test_title"
+        ).value.trim();
+
+        const rows = container.querySelectorAll(
+            ".eq-question-row"
+        );
+
+        if (!title) {
+
+            event.preventDefault();
+
+            alert("Please enter EQ Test title.");
+
+            return;
+        }
+
+        if (rows.length === 0) {
+
+            event.preventDefault();
+
+            alert("Please add at least one question.");
+
+            return;
+        }
+
+        let hasEmptyQuestion = false;
+
+        rows.forEach(function (row) {
+
+            const textarea = row.querySelector(
+                'textarea[name="question_text[]"]'
+            );
+
+            if (!textarea.value.trim()) {
+                hasEmptyQuestion = true;
+            }
+
+        });
+
+        if (hasEmptyQuestion) {
+
+            event.preventDefault();
+
+            alert("Please fill in all question fields.");
+
+            return;
+        }
+
+        const saveButton = document.getElementById(
+            "saveEqBtn"
+        );
+
+        saveButton.disabled = true;
+
+        saveButton.textContent = "Saving...";
+
+    });
+
+
+    updateQuestionNumbers();
+
+});
+</script>
+
+{% endblock %}

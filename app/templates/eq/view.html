@@ -1,0 +1,372 @@
+
+{% extends "base.html" %}
+
+{% block title %}EQ Test Details{% endblock %}
+{% block page_heading %}EQ Test Details{% endblock %}
+{% block page_subtitle %}View EQ assessment questions.{% endblock %}
+
+{% block extra_css %}
+<style>
+.eq-card {
+    background:white;
+    border:1px solid #e8eaf0;
+    border-radius:15px;
+    padding:22px;
+    margin-bottom:18px;
+    color:#1e293b;
+}
+
+.eq-question {
+    display:flex;
+    gap:14px;
+    align-items:flex-start;
+    padding:16px 0;
+    border-bottom:1px solid #edf0f5;
+}
+
+.eq-question:last-child {
+    border-bottom:0;
+}
+
+.eq-number {
+    min-width:36px;
+    height:36px;
+    border-radius:10px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    background:#f1f0ff;
+    color:#635bdb;
+    font-weight:700;
+}
+
+.eq-score-options {
+    display:flex;
+    gap:7px;
+    flex-wrap:wrap;
+    margin-top:12px;
+}
+
+.eq-score {
+    padding:6px 12px;
+    background:#f8fafc;
+    border:1px solid #e2e8f0;
+    border-radius:8px;
+    font-size:12px;
+    font-weight:700;
+    color:#475569;
+}
+
+.eq-btn {
+    display:inline-flex;
+    padding:10px 17px;
+    border-radius:9px;
+    background:#635bdb;
+    color:white;
+    text-decoration:none;
+    font-weight:600;
+}
+
+.eq-btn:hover {
+    color:white;
+    opacity:.9;
+}
+
+.eq-back {
+    background:#f1f5f9;
+    color:#475569;
+}
+
+.eq-back:hover {
+    color:#475569;
+}
+
+.eq-status {
+    display:inline-block;
+    padding:5px 10px;
+    border-radius:20px;
+    font-size:12px;
+    font-weight:700;
+}
+
+.eq-active {
+    background:#dcfce7;
+    color:#15803d;
+}
+
+.eq-inactive {
+    background:#f1f5f9;
+    color:#64748b;
+}
+
+/* PAGINATION */
+
+.eq-pagination {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+    padding-top:18px;
+    margin-top:10px;
+    border-top:1px solid #edf0f5;
+}
+
+.eq-pagination-info {
+    color:#788399;
+    font-size:12px;
+}
+
+.eq-pagination-controls {
+    display:flex;
+    align-items:center;
+    gap:5px;
+    flex-wrap:wrap;
+}
+
+.eq-page-btn {
+    min-width:34px;
+    height:34px;
+    padding:0 10px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    border:1px solid #e2e8f0;
+    border-radius:8px;
+    background:#fff;
+    color:#475569;
+    font-size:12px;
+    font-weight:700;
+    text-decoration:none;
+}
+
+.eq-page-btn:hover {
+    background:#f1f0ff;
+    color:#635bdb;
+    border-color:#c7d2fe;
+}
+
+.eq-page-btn.active {
+    background:#635bdb;
+    border-color:#635bdb;
+    color:#fff;
+}
+
+.eq-page-btn.disabled {
+    opacity:.4;
+    pointer-events:none;
+}
+
+.eq-page-ellipsis {
+    padding:0 5px;
+    color:#94a3b8;
+}
+
+@media(max-width:600px) {
+    .eq-card {
+        padding:16px;
+    }
+
+    .eq-pagination {
+        align-items:flex-start;
+        flex-direction:column;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div>
+
+    <!-- EQ TEST INFORMATION -->
+    <div class="eq-card">
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:15px;flex-wrap:wrap;">
+
+            <div>
+                <h2 style="margin:0 0 8px;">
+                    {{ test.test_title }}
+                </h2>
+
+                <p style="color:#64748b;margin:0 0 12px;">
+                    {{ test.description or 'No description provided.' }}
+                </p>
+
+                {% if test.status == 'active' %}
+                    <span class="eq-status eq-active">Active</span>
+                {% else %}
+                    <span class="eq-status eq-inactive">Inactive</span>
+                {% endif %}
+            </div>
+
+        </div>
+
+        <div style="display:flex;gap:25px;flex-wrap:wrap;margin-top:20px;">
+
+            <div>
+                <div style="font-size:12px;color:#94a3b8;">
+                    TOTAL QUESTIONS
+                </div>
+
+                <strong style="font-size:22px;">
+                    {{ total_questions }}
+                </strong>
+            </div>
+
+            <div>
+                <div style="font-size:12px;color:#94a3b8;">
+                    SCORE OPTIONS
+                </div>
+
+                <strong style="font-size:22px;">
+                    0 - 8
+                </strong>
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- QUESTION LIST -->
+    <div class="eq-card">
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+
+            <h3 style="margin:0;">
+                Question List
+            </h3>
+
+            <span style="font-size:12px;color:#64748b;">
+                {{ total_questions }} questions · 10 per page
+            </span>
+
+        </div>
+
+        {% for question in questions %}
+
+        <div class="eq-question">
+
+            <div class="eq-number">
+                {{ question.question_number }}
+            </div>
+
+            <div style="flex:1;min-width:0;">
+
+                <div style="font-size:14px;line-height:1.8;">
+                    {{ question.question_text }}
+                </div>
+
+                <div class="eq-score-options">
+
+                    {% for score in score_options %}
+
+                    <span class="eq-score">
+                        {{ score }} Points
+                    </span>
+
+                    {% endfor %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {% else %}
+
+        <p style="text-align:center;color:#94a3b8;padding:30px;">
+            No questions available.
+        </p>
+
+        {% endfor %}
+
+
+        <!-- PAGINATION -->
+        {% if total_pages > 1 %}
+
+        <div class="eq-pagination">
+
+            <div class="eq-pagination-info">
+
+                Showing
+                {{ offset + 1 }}
+                –
+                {{ offset + questions|length }}
+                of
+                {{ total_questions }}
+                questions
+
+            </div>
+
+            <div class="eq-pagination-controls">
+
+                <!-- PREVIOUS -->
+                {% if page > 1 %}
+
+                <a class="eq-page-btn"
+                   href="{{ url_for('eq.eq_view', test_id=test.id, page=page-1) }}">
+                    ‹
+                </a>
+
+                {% else %}
+
+                <span class="eq-page-btn disabled">‹</span>
+
+                {% endif %}
+
+
+                <!-- PAGE NUMBERS -->
+                {% for p in page_numbers %}
+
+                    {% if p is none %}
+
+                        <span class="eq-page-ellipsis">…</span>
+
+                    {% elif p == page %}
+
+                        <span class="eq-page-btn active">
+                            {{ p }}
+                        </span>
+
+                    {% else %}
+
+                        <a class="eq-page-btn"
+                           href="{{ url_for('eq.eq_view', test_id=test.id, page=p) }}">
+                            {{ p }}
+                        </a>
+
+                    {% endif %}
+
+                {% endfor %}
+
+
+                <!-- NEXT -->
+                {% if page < total_pages %}
+
+                <a class="eq-page-btn"
+                   href="{{ url_for('eq.eq_view', test_id=test.id, page=page+1) }}">
+                    ›
+                </a>
+
+                {% else %}
+
+                <span class="eq-page-btn disabled">›</span>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <a href="{{ url_for('eq.eq_list') }}"
+       class="eq-btn eq-back">
+        ← Back to EQ Tests
+    </a>
+
+</div>
+{% endblock %}

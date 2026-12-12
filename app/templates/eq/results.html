@@ -1,0 +1,1046 @@
+{% extends "base.html" %}
+
+{% block title %}EQ Assignment Results{% endblock %}
+
+{% block page_heading %}EQ Assignment Results{% endblock %}
+
+{% block page_subtitle %}
+View candidate EQ test assignments, progress and scores.
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.eq-results-page {
+    --primary: #635bdb;
+    --primary-dark: #5148c7;
+    --primary-soft: #f1f0ff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e8eaf0;
+    --surface: #ffffff;
+
+    color: var(--text);
+}
+
+.eq-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.eq-summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.eq-summary-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    flex-shrink: 0;
+}
+
+.eq-summary-icon.purple {
+    background: #f1f0ff;
+    color: #635bdb;
+}
+
+.eq-summary-icon.blue {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.eq-summary-icon.orange {
+    background: #fff7ed;
+    color: #ea580c;
+}
+
+.eq-summary-icon.green {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.eq-summary-info {
+    min-width: 0;
+}
+
+.eq-summary-info small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.eq-summary-info strong {
+    display: block;
+    font-size: 25px;
+    font-weight: 750;
+    line-height: 1.2;
+}
+
+.eq-results-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    overflow: hidden;
+}
+
+.eq-results-toolbar {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.eq-results-toolbar h3 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.eq-filter-form {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+}
+
+.eq-filter-form input,
+.eq-filter-form select {
+    height: 40px;
+    border: 1px solid #dfe3eb;
+    border-radius: 9px;
+    padding: 0 12px;
+    font-size: 13px;
+    outline: none;
+    background: #fff;
+    color: var(--text);
+}
+
+.eq-filter-form input {
+    width: 230px;
+}
+
+.eq-filter-form input:focus,
+.eq-filter-form select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(99,91,219,.1);
+}
+
+.eq-btn {
+    height: 40px;
+    padding: 0 15px;
+    border-radius: 9px;
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+
+.eq-btn:hover {
+    background: var(--primary-dark);
+    color: #fff;
+}
+
+.eq-qr-modal-card .eq-btn:hover {
+    background: darken(var(--primary), 10%);
+    color: black;
+} 
+.eq-btn-reset {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.eq-btn-reset:hover {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+.eq-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.eq-results-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 1220px;
+}
+
+.eq-results-table th {
+    background: #f8fafc;
+    color: #64748b;
+    text-align: left;
+    padding: 14px 15px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .45px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+}
+
+.eq-results-table td {
+    padding: 15px;
+    border-bottom: 1px solid #edf0f4;
+    font-size: 13px;
+    vertical-align: middle;
+}
+
+.eq-results-table tbody tr:hover {
+    background: #fafaff;
+}
+
+.eq-candidate {
+    font-weight: 700;
+    color: #1e293b;
+    display: block;
+}
+
+.eq-candidate-id {
+    color: #94a3b8;
+    font-size: 11px;
+    margin-top: 4px;
+    display: block;
+}
+
+.eq-test-name {
+    font-weight: 600;
+    color: #334155;
+    display: block;
+}
+
+.eq-muted {
+    color: #94a3b8;
+    font-size: 11px;
+    margin-top: 4px;
+    display: block;
+}
+
+.eq-stage {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    background: #f1f0ff;
+    color: #635bdb;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.eq-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.eq-status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.eq-status.assigned {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.eq-status.in_progress {
+    background: #fff7ed;
+    color: #ea580c;
+}
+
+.eq-status.completed {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.eq-score {
+    font-size: 17px;
+    font-weight: 800;
+    color: #1e293b;
+    white-space: nowrap;
+}
+
+.eq-score small {
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.eq-link-qr-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+.eq-mini-btn {
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid #dfe3eb;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.eq-mini-btn:hover {
+    background: #f1f0ff;
+    border-color: #c7c3f7;
+    color: #5148c7;
+}
+
+.eq-view-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: #f1f0ff;
+    color: #635bdb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    font-size: 13px;
+    transition: .18s ease;
+}
+
+.eq-view-icon-btn:hover {
+    background: #635bdb;
+    color: #fff;
+}
+
+.eq-qr-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(15, 23, 42, .55);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.eq-qr-modal.show {
+    display: flex;
+}
+
+.eq-qr-modal-card {
+    position: relative;
+    background: #fff;
+    border-radius: 16px;
+    padding: 24px;
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, .22);
+}
+
+.eq-qr-close-btn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 18px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: .18s ease;
+}
+
+.eq-qr-close-btn:hover {
+    background: #fee2e2;
+    border-color: #fecaca;
+    color: #dc2626;
+}
+
+.eq-qr-modal-card img {
+    width: 210px;
+    height: 210px;
+    object-fit: contain;
+    margin: 12px auto 16px;
+    display: block;
+    border: 1px solid #e8eaf0;
+    border-radius: 12px;
+    padding: 8px;
+}
+
+.eq-empty {
+    padding: 55px 20px !important;
+    text-align: center;
+    color: #94a3b8;
+}
+
+.eq-empty i {
+    font-size: 32px;
+    display: block;
+    margin-bottom: 12px;
+    color: #cbd5e1;
+}
+
+.eq-empty strong {
+    display: block;
+    color: #475569;
+    font-size: 14px;
+    margin-bottom: 5px;
+}
+
+.eq-footer {
+    padding: 15px 20px;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.eq-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 15px 20px;
+    border-top: 1px solid var(--border);
+}
+
+.eq-pagination-info {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.eq-pagination-links {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.eq-page-link {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    background: #fff;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.eq-page-link:hover {
+    background: #f1f0ff;
+    border-color: #c7c3f7;
+    color: #5148c7;
+}
+
+.eq-page-link.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.eq-page-link.disabled {
+    opacity: .4;
+    pointer-events: none;
+}
+
+@media (max-width: 520px) {
+    .eq-pagination {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 900px) {
+    .eq-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .eq-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .eq-results-toolbar {
+        align-items: stretch;
+    }
+
+    .eq-filter-form {
+        width: 100%;
+    }
+
+    .eq-filter-form input {
+        width: 100%;
+        flex: 1 1 100%;
+    }
+
+    .eq-filter-form select {
+        flex: 1;
+    }
+}
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<div class="eq-results-page">
+
+    <!-- SUMMARY -->
+    <div class="eq-summary-grid">
+
+        <div class="eq-summary-card">
+            <div class="eq-summary-icon purple">
+                <i class="fa-solid fa-clipboard-list"></i>
+            </div>
+
+            <div class="eq-summary-info">
+                <small>Total Assignments</small>
+                <strong>{{ summary.total_assignments or 0 }}</strong>
+            </div>
+        </div>
+
+        <div class="eq-summary-card">
+            <div class="eq-summary-icon blue">
+                <i class="fa-solid fa-clock"></i>
+            </div>
+
+            <div class="eq-summary-info">
+                <small>Assigned</small>
+                <strong>{{ summary.assigned_count or 0 }}</strong>
+            </div>
+        </div>
+
+        <div class="eq-summary-card">
+            <div class="eq-summary-icon orange">
+                <i class="fa-solid fa-spinner"></i>
+            </div>
+
+            <div class="eq-summary-info">
+                <small>In Progress</small>
+                <strong>{{ summary.in_progress_count or 0 }}</strong>
+            </div>
+        </div>
+
+        <div class="eq-summary-card">
+            <div class="eq-summary-icon green">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+
+            <div class="eq-summary-info">
+                <small>Completed</small>
+                <strong>{{ summary.completed_count or 0 }}</strong>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- RESULTS TABLE -->
+    <div class="eq-results-card">
+
+        <div class="eq-results-toolbar">
+
+            <h3>
+                <i class="fa-solid fa-chart-column"
+                   style="color:#635bdb;margin-right:7px;"></i>
+                EQ Test Assignments
+            </h3>
+
+            <form method="GET"
+                  action="{{ url_for('eq.eq_results') }}"
+                  class="eq-filter-form">
+
+                <input
+                    type="text"
+                    name="search"
+                    placeholder="Search candidate, ID or test..."
+                    value="{{ search }}"
+                >
+
+                <select name="status">
+                    <option value="">All Status</option>
+
+                    <option value="assigned"
+                        {% if selected_status == 'assigned' %}selected{% endif %}>
+                        Assigned
+                    </option>
+
+                    <option value="in_progress"
+                        {% if selected_status == 'in_progress' %}selected{% endif %}>
+                        In Progress
+                    </option>
+
+                    <option value="completed"
+                        {% if selected_status == 'completed' %}selected{% endif %}>
+                        Completed
+                    </option>
+                </select>
+
+                <button type="submit" class="eq-btn">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    Search
+                </button>
+
+                <a href="{{ url_for('eq.eq_results') }}"
+                   class="eq-btn eq-btn-reset">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    Reset
+                </a>
+
+            </form>
+
+        </div>
+
+
+        <div class="eq-table-wrapper">
+
+            <table class="eq-results-table">
+
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Candidate</th>
+                        <th>EQ Test</th>
+                        <th>Interview</th>
+                        <th>Interviewer</th>
+                        <th>Status</th>
+                        <th>Score</th>
+                        <th>Link &amp; QR</th>
+                        <th>Assigned Date</th>
+                        <th>Submitted Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in attempts %}
+                    {% set resolved_link = item.public_url or (url_for('eq.eq_public_entry', token=item.access_token, _external=True) if item.access_token else '') %}
+
+                    <tr>
+
+                        <td>{{ loop.revindex }}</td>
+
+                        <td>
+                            <span class="eq-candidate">
+                                {{ item.candidate_name or 'Unknown Candidate' }}
+                            </span>
+
+                            <span class="eq-candidate-id">
+                                ID: {{ item.candidate_id }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="eq-test-name">
+                                {{ item.test_title }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="eq-stage">
+                                {{ item.interview_stage
+                                    |replace('_', ' ')
+                                    |title }}
+                            </span>
+
+                            <span class="eq-muted">
+                                {{ item.interview_date.strftime('%d %b %Y') if item.interview_date else '-' }}
+                            </span>
+
+                        </td>
+
+                        <td>
+                            {{ item.interviewer or '-' }}
+                        </td>
+
+                        <td>
+                            <span class="eq-status {{ item.status }}">
+                                {{ item.status
+                                    |replace('_', ' ')
+                                    |title }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {% if item.status == 'completed' %}
+                                <span class="eq-score">
+                                    {{ item.total_score }}
+                                    <small>/ {{ item.question_count * 8 }}</small>
+                                </span>
+                                {% if item.suggestion_summary %}
+                                    <span class="eq-muted">{{ item.suggestion_summary }}</span>
+                                {% endif %}
+                            {% else %}
+                                <span class="eq-muted">Not completed</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if resolved_link or item.qr_url %}
+                                <div class="eq-link-qr-box">
+                                    {% if resolved_link %}
+                                        <a href="{{ resolved_link }}"
+                                           target="_blank"
+                                           class="eq-mini-btn"
+                                           title="Open Link">
+                                            <i class="fa-solid fa-link"></i>
+                                            Link
+                                        </a>
+                                    {% endif %}
+
+                                    {% if item.qr_url %}
+                                    <button type="button"
+                                            class="eq-mini-btn eq-qr-trigger"
+                                            data-candidate="{{ item.candidate_name or 'Candidate' }}"
+                                            data-qr="{{ item.qr_url }}"
+                                            data-link="{{ resolved_link }}"
+                                            title="View QR Code and Link">
+
+                                        <i class="fa-solid fa-qrcode"></i>
+                                        QR
+
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <span class="eq-muted">No link saved</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ item.assigned_at.strftime('%d %b %Y') if item.assigned_at else '-' }}
+                        </td>
+
+                        <td>
+                            {{ item.submitted_at.strftime('%d %b %Y') if item.submitted_at else '-' }}
+                        </td>
+
+                        <td>
+                            <a href="{{ url_for('eq.eq_view_result', attempt_id=item.attempt_id) }}"
+                               class="eq-view-icon-btn"
+                               title="View Result Details">
+                                <i class="fa-solid fa-eye"></i>
+                            </a>
+                        </td>
+
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+                        <td colspan="11" class="eq-empty">
+                            <i class="fa-solid fa-clipboard-question"></i>
+
+                            <strong>No EQ Assignments Found</strong>
+
+                            No EQ test assignments match your search.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        
+        <div class="eq-pagination">
+
+            <div class="eq-pagination-info">
+                Showing
+                {{ ((page - 1) * per_page) + 1 if total_attempts > 0 else 0 }}
+                -
+                {{ [page * per_page, total_attempts]|min }}
+                of {{ total_attempts }} assignments
+            </div>
+
+            <div class="eq-pagination-links">
+
+                <!-- PREVIOUS -->
+                <a href="{{ url_for(
+                            'eq.eq_results',
+                            search=search,
+                            status=selected_status,
+                            page=page - 1
+                        ) }}"
+                class="eq-page-link {% if page <= 1 %}disabled{% endif %}">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </a>
+
+                <!-- PAGE NUMBERS -->
+                {% for p in range(1, total_pages + 1) %}
+
+                    {% if p == 1
+                        or p == total_pages
+                        or (p >= page - 2 and p <= page + 2) %}
+
+                        <a href="{{ url_for(
+                                    'eq.eq_results',
+                                    search=search,
+                                    status=selected_status,
+                                    page=p
+                                ) }}"
+                        class="eq-page-link {% if p == page %}active{% endif %}">
+                            {{ p }}
+                        </a>
+
+                    {% elif p == page - 3 or p == page + 3 %}
+
+                        <span class="eq-page-link disabled">...</span>
+
+                    {% endif %}
+
+                {% endfor %}
+
+                <!-- NEXT -->
+                <a href="{{ url_for(
+                            'eq.eq_results',
+                            search=search,
+                            status=selected_status,
+                            page=page + 1
+                        ) }}"
+                class="eq-page-link {% if page >= total_pages %}disabled{% endif %}">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </a>
+
+            </div>
+
+        </div>
+
+
+    </div>
+
+</div>
+
+<!-- QR MODAL -->
+<div class="eq-qr-modal" id="eqQrModal" onclick="closeEqQrModal(event)">
+    <div class="eq-qr-modal-card" onclick="event.stopPropagation()">
+
+        <button type="button"
+                class="eq-qr-close-btn"
+                onclick="closeEqQrModal()"
+                aria-label="Close modal"
+                title="Close">
+            &times;
+        </button>
+
+        <h4 id="eqQrTitle"
+            style="margin:0 28px 15px 0;font-size:17px;font-weight:700;">
+            EQ Test QR Code
+        </h4>
+
+        <img id="eqQrImage" src="" alt="EQ QR Code">
+
+        <!-- DOWNLOAD QR -->
+        <a id="eqQrDownload"
+           href="#"
+           download="EQ-Test-QR.png"
+           class="eq-btn"
+           style="width:100%;margin-bottom:15px;">
+            <i class="fa-solid fa-download"></i>
+            Download QR Code
+        </a>
+
+        <!-- PUBLIC LINK -->
+        <div style="text-align:left;margin-bottom:15px;">
+
+            <label style="font-size:12px;font-weight:700;color:#475569;">
+                EQ Test Link
+            </label>
+
+            <div style="display:flex;gap:7px;margin-top:7px;">
+
+                <input type="text"
+                       id="eqPublicLink"
+                       readonly
+                       placeholder="Link not available for older record"
+                       style="flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid #dfe3eb;border-radius:8px;font-size:12px;">
+
+                <button type="button"
+                        class="eq-btn"
+                        onclick="copyEqModalLink()"
+                        style="height:40px;padding:0 12px;">
+                    <i class="fa-regular fa-copy"></i>
+                    Copy
+                </button>
+
+            </div>
+
+        </div>
+
+        <div>
+
+            <a id="eqQrOpenLink"
+               href="#"
+               target="_blank"
+               class="eq-btn"
+               style="width:100%;height:38px;">
+                <i class="fa-solid fa-external-link-alt"></i>
+                Open Link
+            </a>
+
+        </div>
+
+    </div>
+</div>
+
+<script>
+/* =========================================
+   EQ QR MODAL
+========================================= */
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const modal = document.getElementById("eqQrModal");
+    const title = document.getElementById("eqQrTitle");
+    const img = document.getElementById("eqQrImage");
+    const download = document.getElementById("eqQrDownload");
+    const linkInput = document.getElementById("eqPublicLink");
+    const openLink = document.getElementById("eqQrOpenLink");
+
+
+    // OPEN QR MODAL
+    document.querySelectorAll(".eq-qr-trigger").forEach(function (button) {
+
+        button.addEventListener("click", function () {
+
+            const candidateName = this.dataset.candidate || "Candidate";
+            const qrUrl = this.dataset.qr || "";
+            const publicUrl = this.dataset.link || "";
+
+            title.textContent = candidateName + " - EQ Test QR Code";
+
+            img.src = qrUrl;
+            download.href = qrUrl;
+
+            linkInput.value = publicUrl;
+
+            if (publicUrl) {
+                openLink.href = publicUrl;
+                openLink.style.display = "inline-flex";
+            } else {
+                openLink.removeAttribute("href");
+                openLink.style.display = "none";
+            }
+
+            modal.classList.add("show");
+
+        });
+
+    });
+
+
+    // COPY LINK
+    async function copyEqModalLink() {
+
+        const url = linkInput.value;
+
+        if (!url) {
+            alert("EQ Test Link is not available.");
+            return;
+        }
+
+        try {
+
+            await navigator.clipboard.writeText(url);
+
+            alert("EQ Test Link copied successfully!");
+
+        } catch (error) {
+
+            linkInput.focus();
+            linkInput.select();
+            linkInput.setSelectionRange(0, 99999);
+
+            const copied = document.execCommand("copy");
+
+            alert(
+                copied
+                    ? "EQ Test Link copied successfully!"
+                    : "Please copy the link manually."
+            );
+
+        }
+
+    }
+
+
+    // CLOSE MODAL
+    function closeEqQrModal() {
+        modal.classList.remove("show");
+    }
+
+
+    // COPY BUTTON
+    window.copyEqModalLink = copyEqModalLink;
+
+
+    // CLOSE BUTTON / BACKDROP
+    window.closeEqQrModal = closeEqQrModal;
+
+    modal.addEventListener("click", function (event) {
+        if (event.target === modal) {
+            closeEqQrModal();
+        }
+    });
+
+
+    // ESCAPE KEY
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closeEqQrModal();
+        }
+    });
+
+});
+</script>
+
+{% endblock %}

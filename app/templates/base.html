@@ -2212,9 +2212,72 @@
 
                         <span class="nav-text">Manage Questions</span>
                     </a>
+                </div>
+
+            </div>
+
+            
+            <!-- EQ QUESTIONS -->
+            {% set eq_question_endpoints = [
+                'eq.eq_create',
+                'eq.eq_list',
+                'eq.eq_view',
+                'eq.eq_edit'
+            ] %}
+
+            {% set eq_question_open =
+                request.endpoint in eq_question_endpoints
+            %}
+
+            <div class="nav-group {% if eq_question_open %}open{% endif %}"
+                id="eqQuestionNavGroup">
+
+                <button type="button"
+                    class="nav-group-toggle {% if eq_question_open %}active{% endif %}"
+                    id="eqQuestionNavToggle"
+                    aria-expanded="{{ 'true' if eq_question_open else 'false' }}"
+                    aria-controls="eqQuestionSubmenu">
+
+                    <span class="nav-icon">
+                        <i class="fa-solid fa-brain"></i>
+                    </span>
+
+                    <span class="nav-text">EQ Questions</span>
+
+                    <span class="nav-caret">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </span>
+                </button>
+
+                <div class="nav-submenu" id="eqQuestionSubmenu">
+
+                    <!-- Create EQ Questions -->
+                    <a href="{{ url_for('eq.eq_create') }}"
+                        class="nav-link {% if request.endpoint == 'eq.eq_create' %}active{% endif %}"
+                        {% if request.endpoint == 'eq.eq_create' %}aria-current="page"{% endif %}>
+
+                        <span class="nav-icon">
+                            <i class="fa-solid fa-circle-plus"></i>
+                        </span>
+
+                        <span class="nav-text">Create EQ Questions</span>
+                    </a>
+
+                    <!-- Manage EQ Questions -->
+                    <a href="{{ url_for('eq.eq_list') }}"
+                        class="nav-link {% if request.endpoint in ['eq.eq_list', 'eq.eq_view', 'eq.eq_edit'] %}active{% endif %}"
+                        {% if request.endpoint in ['eq.eq_list', 'eq.eq_view', 'eq.eq_edit'] %}aria-current="page"{% endif %}>
+
+                        <span class="nav-icon">
+                            <i class="fa-solid fa-list-check"></i>
+                        </span>
+
+                        <span class="nav-text">Manage EQ Questions</span>
+                    </a>
 
                 </div>
             </div>
+
             {% endif %}
 
             <div class="nav-label">RECRUITMENT</div>
@@ -2363,7 +2426,65 @@
 
                 </div>
             </div>
+            
+            <!-- EQ ASSIGNMENT -->
+            {% set eq_assignment_open = request.endpoint in [
+                'eq.eq_assign',
+                'eq.eq_preview',
+                'eq.eq_qr',
+                'eq.eq_results'
+            ] %}
 
+            <div class="nav-group {% if eq_assignment_open %}open{% endif %}"
+                id="eqAssignmentNavGroup">
+
+                <button type="button"
+                    class="nav-group-toggle {% if eq_assignment_open %}active{% endif %}"
+                    id="eqAssignmentNavToggle"
+                    aria-expanded="{{ 'true' if eq_assignment_open else 'false' }}"
+                    aria-controls="eqAssignmentSubmenu">
+
+                    <span class="nav-icon">
+                        <i class="fa-solid fa-file-circle-check"></i>
+                    </span>
+
+                    <span class="nav-text">EQ Assignment</span>
+
+                    <span class="nav-caret">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </span>
+                </button>
+
+                <div class="nav-submenu" id="eqAssignmentSubmenu">
+
+                    <!-- Add EQ Assignment -->
+                    <a href="{{ url_for('eq.eq_assign') }}"
+                        class="nav-link {% if request.endpoint == 'eq.eq_assign' %}active{% endif %}"
+                        {% if request.endpoint == 'eq.eq_assign' %}aria-current="page"{% endif %}>
+
+                        <span class="nav-icon">
+                            <i class="fa-solid fa-user-check"></i>
+                        </span>
+
+                        <span class="nav-text">Add EQ Assignment</span>
+                    </a>
+
+                    <!-- EQ Results -->
+                    <a href="{{ url_for('eq.eq_results') }}"
+                        class="nav-link {% if request.endpoint == 'eq.eq_results' %}active{% endif %}"
+                        {% if request.endpoint == 'eq.eq_results' %}aria-current="page"{% endif %}>
+
+                        <span class="nav-icon">
+                            <i class="fa-solid fa-chart-column"></i>
+                        </span>
+
+                        <span class="nav-text">View EQ Assignments</span>
+                    </a>
+
+                </div>
+            </div>
+
+            </div>
             <a href="{{ url_for('candidate.records') }}"
                 class="nav-link {% if request.endpoint == 'candidate.records' or (request.endpoint in ['candidate.view_candidate', 'candidate.candidate_history'] and request.args.get('return_to') == 'records') %}active{% endif %}"
                 {% if request.endpoint == 'candidate.records' %}aria-current="page"{% endif %}>
