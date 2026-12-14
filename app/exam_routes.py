@@ -778,7 +778,9 @@ def exam_create():
 
                         # -------------------------------------------------
                         # 9. DUPLICATE EXAM TITLE VALIDATION
+                        # Same title + same department + same sub department
                         # -------------------------------------------------
+
                         cur.execute("""
                             SELECT EXISTS (
                                 SELECT 1
@@ -786,15 +788,21 @@ def exam_create():
                                 WHERE es.deleted_at IS NULL
                                 AND LOWER(TRIM(es.exam_title))
                                     = LOWER(TRIM(%s))
+                                AND es.department_id = %s
+                                AND es.sub_department_id = %s
                             ) AS already_exists
-                        """, (title,))
+                        """, (
+                            title,
+                            department["id"],
+                            sub_department_id
+                        ))
 
                         duplicate = cur.fetchone()
 
                         if duplicate and duplicate["already_exists"]:
 
                             flash(
-                                f'Exam Title "{title}" already exists. '
+                                f'Exam Title "{title}" already exists in this Department and Sub Department. '
                                 f'Please use another title.',
                                 "error"
                             )
@@ -941,10 +949,7 @@ def exam_create():
                                 )
 
                                 return redirect(
-                                    url_for(
-                                        "exam.exam_create",
-                                        exam_created=1
-                                    )
+                                    url_for("exam.exam_list")
                                 )
 
         # -------------------------------------------------
@@ -1084,6 +1089,7 @@ def exam_view(exam_set_id):
         conn.close()
 
 
+
 @exam_bp.route("/exams/title-suggestions", methods=["GET"])
 @super_admin_required
 def exam_title_suggestions():
@@ -1101,6 +1107,16 @@ def exam_title_suggestions():
             request.args.get("q") or ""
         ).strip()
 
+        department_id = request.args.get(
+            "department_id",
+            type=int
+        )
+
+        sub_department_id = request.args.get(
+            "sub_department_id",
+            type=int
+        )
+
         if len(search) < 2:
             return jsonify({
                 "ok": True,
@@ -1114,9 +1130,12 @@ def exam_title_suggestions():
                 es.exam_title,
                 d.name AS department_name,
                 es.sub_department,
+
                 CASE
                     WHEN LOWER(TRIM(es.exam_title))
                          = LOWER(TRIM(%s))
+                     AND es.department_id = %s
+                     AND es.sub_department_id = %s
                     THEN TRUE
                     ELSE FALSE
                 END AS is_duplicate
@@ -1144,6 +1163,8 @@ def exam_title_suggestions():
             LIMIT 8
         """, (
             search,
+            department_id,
+            sub_department_id,
             f"%{search}%",
             search,
             search
@@ -1152,7 +1173,6 @@ def exam_title_suggestions():
         rows = cur.fetchall()
 
         results = []
-
         duplicate = False
 
         for row in rows:
@@ -1192,6 +1212,7 @@ def exam_title_suggestions():
 
     finally:
         conn.close()
+
 
 @exam_bp.route("/exams/<int:exam_set_id>/edit", methods=["GET", "POST"])
 @super_admin_required

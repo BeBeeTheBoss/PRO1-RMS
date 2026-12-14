@@ -821,9 +821,8 @@
             </div>
 
             <div class="actions-right">
-                <a href="{{ url_for('exam.exam_list') }}" class="btn btn-light">
-                    <i class="fa-solid fa-arrow-left"></i>
-                    Back
+                <a href="{{ url_for('exam.exam_create') }}" class="btn btn-light">
+                    Clear
                 </a>
 
                 <button
@@ -928,8 +927,14 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         try {
+            const params = new URLSearchParams({
+                q: title,
+                department_id: departmentSelect.value,
+                sub_department_id: subDepartmentSelect.value
+            });
+
             const response = await fetch(
-                `${examTitleSearchUrl}?q=${encodeURIComponent(title)}`,
+                `${examTitleSearchUrl}?${params.toString()}`,
                 {
                     method: 'GET',
                     headers: { 'Accept': 'application/json' }
@@ -1477,5 +1482,34 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
 });
+
+/* =========================================
+   CLEAR CREATE EXAM FORM
+========================================= */
+
+
+function clearCreateExamForm() {
+    const form = document.querySelector("form");
+
+    if (!form) return;
+
+    // Reset input values only.
+    // Do not remove the Question 1 HTML.
+    form.reset();
+
+    form.querySelectorAll(".is-invalid, .is-valid").forEach(el => {
+        el.classList.remove("is-invalid", "is-valid");
+    });
+}
+
+window.addEventListener("pageshow", function () {
+    clearCreateExamForm();
+});
+
+document.addEventListener("DOMContentLoaded", function () {
+    clearCreateExamForm();
+});
+
+
 </script>
 {% endblock %}
