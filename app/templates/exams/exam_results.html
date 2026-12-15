@@ -1329,11 +1329,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function getOptionEntries(options) {
 
+        let entries = [];
+
         if (Array.isArray(options)) {
 
-            return options.map(function (option, index) {
+            entries = options.map(function (option, index) {
 
-                const defaultKey = String.fromCharCode(97 + index); // lowercase a, b, c...
+                const defaultKey = String.fromCharCode(97 + index);
 
                 if (option !== null && typeof option === "object") {
 
@@ -1342,46 +1344,52 @@ document.addEventListener("DOMContentLoaded", function () {
                             option.key ??
                             option.value_key ??
                             option.id ??
+                            option.label ??
                             defaultKey
-                        ),
+                        ).toLowerCase(),
 
                         text: String(
                             option.text ??
-                            option.label ??
                             option.option_text ??
                             option.value ??
-                            option.key ??
                             ""
-                        )
+                        ).trim()
                     };
                 }
 
                 return {
                     key: defaultKey,
-                    text: String(option ?? "")
+                    text: String(option ?? "").trim()
                 };
 
             });
-        }
 
-        if (options && typeof options === "object") {
+        } else if (options && typeof options === "object") {
 
-            return Object.entries(options).map(function ([key, value]) {
+            entries = Object.entries(options).map(function ([key, value]) {
 
                 return {
                     key: String(key).toLowerCase(),
 
-                    text: typeof value === "object"
-                        ? String(value.text ?? value.label ?? value.value ?? "")
-                        : String(value ?? "")
+                    text: typeof value === "object" && value !== null
+                        ? String(
+                            value.text ??
+                            value.option_text ??
+                            value.value ??
+                            ""
+                        ).trim()
+                        : String(value ?? "").trim()
                 };
 
             });
+
         }
 
-        return [];
+        // Blank options (ဥပမာ Option D) ကို ဖယ်ထုတ်မယ်
+        return entries.filter(function (option) {
+            return option.text !== "";
+        });
     }
-
     function findOption(entries, answer) {
 
         if (

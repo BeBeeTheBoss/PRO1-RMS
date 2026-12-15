@@ -858,7 +858,8 @@
 
             <p class="hint">
                 <i class="fa-solid fa-circle-info"></i>
-                Multiple-choice questions require four options and one correct answer.
+                Multiple-choice questions require Options A, B and C.
+                Option D is optional. Select one correct answer.
                 Written questions allow candidates to type their answers.
             </p>
 
@@ -1003,7 +1004,12 @@ function addQuestion(existing = null) {
             ${['A', 'B', 'C', 'D'].map((letter, i) => `
                 <div class="field">
 
-                    <label>Option ${letter} <span>*</span></label>
+                    <label>
+                        Option ${letter}
+                        ${i < 3
+                            ? '<span>*</span>'
+                            : '<span style="color:#159b75;font-size:10px;font-weight:500;"></span>'}
+                    </label>
 
                     <div class="option-line">
 
@@ -1018,8 +1024,8 @@ function addQuestion(existing = null) {
                         <input
                             type="text"
                             class="option-text"
-                            required
-                            placeholder="Enter option ${letter}">
+                            ${i < 3 ? 'required' : ''}
+                            placeholder="Enter option ${letter}${i < 3 ? ' (Required)' : ' (Optional)'}">
 
                     </div>
                 </div>
@@ -1071,9 +1077,14 @@ function addQuestion(existing = null) {
         mcqHint.style.display = isMCQ ? 'flex' : 'none';
         writtenHint.style.display = isMCQ ? 'none' : 'flex';
 
-        // Toggle required attributes
-        radioInputs.forEach(r => r.required = isMCQ);
-        optionTexts.forEach(o => o.required = isMCQ);
+        // A, B, C required; D optional
+        radioInputs.forEach(r => {
+            r.required = isMCQ;
+        });
+
+        optionTexts.forEach((o, index) => {
+            o.required = isMCQ && index < 3;
+        });
 
         // Clear MCQ data when switching to written
         if (!isMCQ) {
@@ -1240,14 +1251,23 @@ questionForm.addEventListener('submit', function (e) {
 
             if (
                 options.length !== 4 ||
-                options.some(option => !option) ||
-                !correct
+                options.slice(0, 3).some(option => !option) ||
+                !correct ||
+                !options[Number(correct.value)]
             ) {
                 e.preventDefault();
+
                 alert(
-                    'Please complete every multiple-choice question with all four options and select one correct answer.'
+                    'Please complete this question. ' +
+                    'Options A, B and C are required. ' +
+                    'Option D is optional. Please select a valid correct answer.'
                 );
-                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                card.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+
                 return;
             }
 

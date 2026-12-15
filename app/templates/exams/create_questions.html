@@ -809,7 +809,7 @@
 
             <p class="hint">
                 <i class="fa-solid fa-circle-info"></i>
-                Multiple-choice questions require four options and one correct answer.
+                Multiple-choice questions require Options A, B and C. Option D is optional. Select one correct answer.
                 Written questions allow candidates to type their answers.
             </p>
         </section>
@@ -1115,7 +1115,10 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="options-grid" style="display: ${questionType === 'multiple_choice' ? 'grid' : 'none'};">
                 ${letters.map((letter, index) => `
                     <div class="field">
-                        <label>Option ${letter} <span>*</span></label>
+                        <label>
+                            Option ${letter}
+                            ${index < 3 ? '<span>*</span>' : '<span style="color:#159b75;font-size:10px;font-weight:500;"></span>'}
+                        </label>
 
                         <div class="option-line">
                             <input
@@ -1130,8 +1133,8 @@ document.addEventListener('DOMContentLoaded', function () {
                             <input
                                 type="text"
                                 class="option-text"
-                                required
-                                placeholder="Enter option ${letter}"
+                                ${index < 3 ? 'required' : ''}
+                                placeholder="Enter option ${letter}${index < 3 ? ' (Required)' : ' (Optional)'}"
                             >
                         </div>
                     </div>
@@ -1173,9 +1176,14 @@ document.addEventListener('DOMContentLoaded', function () {
             mcqHint.style.display = isMCQ ? 'flex' : 'none';
             writtenHint.style.display = isMCQ ? 'none' : 'flex';
 
-            // Toggle required attributes
-            radioInputs.forEach(r => r.required = isMCQ);
-            optionTexts.forEach(o => o.required = isMCQ);
+            // A, B, C required; D optional
+            radioInputs.forEach(r => {
+                r.required = isMCQ;
+            });
+
+            optionTexts.forEach((o, index) => {
+                o.required = isMCQ && index < 3;
+            });
 
             // Clear MCQ data when switching to written
             if (!isMCQ) {
@@ -1442,10 +1450,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 const options = [...card.querySelectorAll('.option-text')].map(input => input.value.trim());
                 const correct = card.querySelector('input[type="radio"]:checked');
 
-                if (options.length !== 4 || options.some(option => !option) || !correct) {
+                // A, B, C required; D optional
+                if (
+                    options.length !== 4 ||
+                    options.slice(0, 3).some(option => !option) ||
+                    !correct ||
+                    !options[Number(correct.value)]
+                ) {
                     e.preventDefault();
-                    alert(`Please complete Question ${index + 1}, all four options, and select its correct answer.`);
-                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                    alert(
+                        `Please complete Question ${index + 1}. ` +
+                        `Options A, B, C are required and you must select a valid correct answer.`
+                    );
+
+                    card.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center'
+                    });
+
                     return;
                 }
 

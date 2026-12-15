@@ -808,10 +808,12 @@ def exam_create():
                             )
 
                         else:
+                            
+                            # -------------------------------------------------
+                            # 10. QUESTION VALIDATION
+                            # First 3 options required, Option D optional
+                            # -------------------------------------------------
 
-                            # -------------------------------------------------
-                            # 10. QUESTION VALIDATION (UPDATED FOR WRITTEN)
-                            # -------------------------------------------------
                             cleaned = []
                             invalid = False
 
@@ -821,11 +823,7 @@ def exam_create():
                                     invalid = True
                                     break
 
-                                question_text = (
-                                    q.get("question") or ""
-                                ).strip()
-
-                                # မေးခွန်းအမျိုးအစား ယူမယ် (မပါရင် multiple_choice လို့ သတ်မှတ်)
+                                question_text = (q.get("question") or "").strip()
                                 q_type = q.get("question_type") or "multiple_choice"
 
                                 if not question_text:
@@ -833,21 +831,47 @@ def exam_create():
                                     break
 
                                 if q_type == "multiple_choice":
+
                                     options = q.get("options")
                                     correct = q.get("correct_option")
 
+                                    if not isinstance(options, list) or len(options) != 4:
+                                        invalid = True
+                                        break
+
+                                    normalized_options = []
+
+                                    for option in options:
+                                        if option is None:
+                                            normalized_options.append(None)
+
+                                        elif isinstance(option, str):
+                                            value = option.strip()
+                                            normalized_options.append(value if value else None)
+
+                                        else:
+                                            invalid = True
+                                            break
+
+                                    if invalid:
+                                        break
+
+                                    # A, B, C are required
+                                    if any(not normalized_options[i] for i in range(3)):
+                                        invalid = True
+                                        break
+
+                                    # Correct answer must be a valid option index
                                     if (
-                                        not isinstance(options, list)
-                                        or len(options) != 4
-                                        or any(
-                                            not isinstance(option, str)
-                                            or not option.strip()
-                                            for option in options
-                                        )
-                                        or not isinstance(correct, int)
+                                        not isinstance(correct, int)
                                         or isinstance(correct, bool)
                                         or correct not in range(4)
                                     ):
+                                        invalid = True
+                                        break
+
+                                    # Cannot select an empty option as the correct answer
+                                    if not normalized_options[correct]:
                                         invalid = True
                                         break
 
@@ -857,7 +881,7 @@ def exam_create():
                                         "options": [
                                             {
                                                 "label": "ABCD"[i],
-                                                "text": options[i].strip()
+                                                "text": normalized_options[i]
                                             }
                                             for i in range(4)
                                         ],
@@ -866,7 +890,7 @@ def exam_create():
                                     })
 
                                 elif q_type == "written":
-                                    # Written အတွက် options နဲ့ correct_option မလိုပါ
+
                                     cleaned.append({
                                         "question_type": "written",
                                         "question": question_text,
@@ -879,18 +903,20 @@ def exam_create():
                                     invalid = True
                                     break
 
-                            if invalid:
+
+                            if invalid or not cleaned:
 
                                 flash(
-                                    "Invalid question data. Please ensure all fields are correctly filled.",
+                                    "Please check your questions. MCQ Options A, B and C are required. Option D is optional.",
                                     "error"
                                 )
 
                             else:
 
                                 # -------------------------------------------------
-                                # 11. CREATE EXAM SET
+                                # 11. CREATE EXAM SET (ONLY ONCE)
                                 # -------------------------------------------------
+
                                 cur.execute("""
                                     INSERT INTO exam_sets
                                         (
@@ -915,9 +941,11 @@ def exam_create():
                                 exam_set_id = cur.fetchone()["id"]
 
                                 # -------------------------------------------------
-                                # 12. INSERT QUESTIONS (UPDATED)
+                                # 12. INSERT ALL QUESTIONS
                                 # -------------------------------------------------
+
                                 for q in cleaned:
+
                                     cur.execute("""
                                         INSERT INTO exam_questions
                                             (
@@ -941,6 +969,7 @@ def exam_create():
                                 # -------------------------------------------------
                                 # 13. COMMIT
                                 # -------------------------------------------------
+
                                 conn.commit()
 
                                 flash(
@@ -948,9 +977,7 @@ def exam_create():
                                     "success"
                                 )
 
-                                return redirect(
-                                    url_for("exam.exam_list")
-                                )
+                                return redirect(url_for("exam.exam_list"))
 
         # -------------------------------------------------
         # 14. RENDER TEMPLATE
@@ -1446,23 +1473,55 @@ def exam_edit(exam_set_id):
                         url_for("exam.exam_edit", exam_set_id=exam_set_id)
                     )
 
+
                 if q_type == "multiple_choice":
-                    options = q.get("options") or []
+
+                    options = q.get("options")
                     correct = q.get("correct_option")
 
-                    if (
-                        not isinstance(options, list)
-                        or len(options) != 4
-                        or any(
-                            not isinstance(x, str) or not x.strip()
-                            for x in options
+                    if not isinstance(options, list) or len(options) != 4:
+                        flash(
+                            "Each MCQ must have four option positions.",
+                            "error"
                         )
-                        or isinstance(correct, bool)
+                        return redirect(
+                            url_for("exam.exam_edit", exam_set_id=exam_set_id)
+                        )
+
+                    normalized_options = []
+
+                    for option in options:
+
+                        if isinstance(option, dict):
+                            value = (option.get("text") or "").strip()
+
+                        elif isinstance(option, str):
+                            value = option.strip()
+
+                        else:
+                            value = ""
+
+                        normalized_options.append(value if value else None)
+
+                    # A, B, C required
+                    if any(not normalized_options[i] for i in range(3)):
+                        flash(
+                            "Options A, B and C are required. Option D is optional.",
+                            "error"
+                        )
+                        return redirect(
+                            url_for("exam.exam_edit", exam_set_id=exam_set_id)
+                        )
+
+                    # Validate correct answer
+                    if (
+                        isinstance(correct, bool)
                         or not isinstance(correct, int)
                         or correct not in range(4)
+                        or not normalized_options[correct]
                     ):
                         flash(
-                            "Each multiple-choice question needs four options and one correct answer.",
+                            "Please select a valid correct answer. Empty options cannot be selected.",
                             "error"
                         )
                         return redirect(
@@ -1475,7 +1534,7 @@ def exam_edit(exam_set_id):
                         "options": [
                             {
                                 "label": "ABCD"[i],
-                                "text": options[i].strip()
+                                "text": normalized_options[i]
                             }
                             for i in range(4)
                         ],
@@ -2294,17 +2353,21 @@ def exam_assign():
                 )
             )
 
+        
         # =========================================
         # GET SUB DEPARTMENTS
-        # Department Name based scope
+        # DISTINCT BY DEPARTMENT NAME + SUB DEPARTMENT NAME
+        # Same department names are treated as one.
         # =========================================
 
         cur.execute("""
-            SELECT
+            SELECT DISTINCT ON (
+                LOWER(TRIM(d.name)),
+                LOWER(TRIM(sd.sub_department_name))
+            )
                 sd.id,
                 sd.department_id,
                 sd.sub_department_name,
-
                 d.name AS department_name
 
             FROM sub_departments sd
@@ -2327,11 +2390,14 @@ def exam_assign():
               )
 
             ORDER BY
-                sd.sub_department_name ASC
+                LOWER(TRIM(d.name)),
+                LOWER(TRIM(sd.sub_department_name)),
+                sd.id ASC
 
         """, (dept_scope, dept_scope))
 
         sub_departments = cur.fetchall()
+
 
         # =========================================
         # GET EXAM SETS
@@ -2749,11 +2815,16 @@ def public_exam_take(token):
 
         questions = _json_value(assignment["question_snapshot"]) or []
 
+        
         # ==================================================
-        # SAFE QUESTIONS - FIX for question_type & options
+        # SAFE QUESTIONS
+        # Hide empty options but preserve original indexes
         # ==================================================
+
         safe_questions = []
+
         for q in questions:
+
             q_type = q.get("question_type") or "multiple_choice"
 
             safe_q = {
@@ -2763,10 +2834,40 @@ def public_exam_take(token):
             }
 
             if q_type == "multiple_choice":
+
                 options = q.get("options")
+
                 if not isinstance(options, list):
                     options = []
-                safe_q["options"] = options
+
+                visible_options = []
+
+                for option_index, option in enumerate(options):
+
+                    if isinstance(option, dict):
+                        option_text = (option.get("text") or "").strip()
+                        option_label = option.get("label") or "ABCD"[option_index]
+
+                    elif isinstance(option, str):
+                        option_text = option.strip()
+                        option_label = "ABCD"[option_index]
+
+                    else:
+                        option_text = ""
+                        option_label = "ABCD"[option_index]
+
+                    # Empty options are not shown to candidates
+                    if not option_text:
+                        continue
+
+                    visible_options.append({
+                        "index": option_index,
+                        "label": option_label,
+                        "text": option_text
+                    })
+
+                safe_q["options"] = visible_options
+
             else:
                 safe_q["options"] = []
 
@@ -2858,6 +2959,7 @@ def public_exam_save_answer(token):
         # VALIDATE ANSWER
         # =====================================
 
+        
         if q_type == "multiple_choice":
 
             options = question.get("options")
@@ -2879,7 +2981,28 @@ def public_exam_save_answer(token):
                     "error": "Invalid option."
                 }), 400
 
+            # Prevent selecting an empty option
+            selected_option = options[selected]
+
+            if isinstance(selected_option, dict):
+                option_text = (
+                    selected_option.get("text") or ""
+                ).strip()
+
+            elif isinstance(selected_option, str):
+                option_text = selected_option.strip()
+
+            else:
+                option_text = ""
+
+            if not option_text:
+                return jsonify({
+                    "ok": False,
+                    "error": "This option is not available."
+                }), 400
+
             answer_value = selected
+
 
         elif q_type == "written":
 

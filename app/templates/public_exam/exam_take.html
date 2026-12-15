@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -7,30 +8,79 @@
 <title>{{ assignment.exam_title }}</title>
 
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f4f6fc;color:#202943;font-family:Arial,sans-serif}
-header{
-    position:sticky;top:0;background:white;border-bottom:1px solid #e7eaf2;
-    padding:15px 4%;display:flex;justify-content:space-between;
-    align-items:center;z-index:2
+* {
+    box-sizing: border-box;
 }
-.timer{font-size:22px;font-weight:bold;color:#d97706}
-.wrap{max-width:900px;margin:25px auto;padding:0 16px}
-.card{
-    background:white;border:1px solid #e7eaf2;
-    border-radius:16px;padding:22px;margin-bottom:15px
+
+body {
+    margin: 0;
+    background: #f4f6fc;
+    color: #202943;
+    font-family: Arial, sans-serif;
 }
-.option{
-    display:flex;gap:12px;padding:13px;border:1px solid #e4e8f0;
-    border-radius:11px;margin-top:9px;cursor:pointer
+
+header {
+    position: sticky;
+    top: 0;
+    background: white;
+    border-bottom: 1px solid #e7eaf2;
+    padding: 15px 4%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 2;
 }
-.option:has(input:checked){border-color:#6475e9;background:#f5f6ff}
-.muted{color:#788198;font-size:13px}
+
+.timer {
+    font-size: 22px;
+    font-weight: bold;
+    color: #d97706;
+}
+
+.wrap {
+    max-width: 900px;
+    margin: 25px auto;
+    padding: 0 16px;
+}
+
+.card {
+    background: white;
+    border: 1px solid #e7eaf2;
+    border-radius: 16px;
+    padding: 22px;
+    margin-bottom: 15px;
+}
+
+.option {
+    display: flex;
+    gap: 12px;
+    padding: 13px;
+    border: 1px solid #e4e8f0;
+    border-radius: 11px;
+    margin-top: 9px;
+    cursor: pointer;
+}
+
+.option:has(input:checked) {
+    border-color: #6475e9;
+    background: #f5f6ff;
+}
+
+.option input {
+    flex-shrink: 0;
+}
+
+.muted {
+    color: #788198;
+    font-size: 13px;
+}
 
 /* Written Answer */
+
 .written-answer-box {
     margin-top: 12px;
 }
+
 .written-answer-box textarea {
     width: 100%;
     min-height: 120px;
@@ -46,16 +96,19 @@ header{
     outline: none;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
+
 .written-answer-box textarea:focus {
     border-color: #6475e9;
     background: #fff;
     box-shadow: 0 0 0 3px rgba(100, 117, 233, 0.1);
 }
+
 .written-answer-box textarea::placeholder {
     color: #a9aec0;
 }
 
 /* Question Type Badge */
+
 .question-type-badge {
     display: inline-block;
     padding: 3px 9px;
@@ -66,29 +119,54 @@ header{
     letter-spacing: 0.4px;
     margin-left: 8px;
 }
+
 .badge-mcq {
     background: #e0f2fe;
     color: #0284c7;
 }
+
 .badge-written {
     background: #f0f9f5;
     color: #157a5b;
 }
 
-button{
-    border:0;border-radius:10px;padding:13px 20px;
-    background:#5267e8;color:white;font-weight:bold;cursor:pointer
+/* Buttons */
+
+button {
+    border: 0;
+    border-radius: 10px;
+    padding: 13px 20px;
+    background: #5267e8;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
 }
-button:disabled{opacity:.6;cursor:not-allowed}
-@media(max-width:600px){
-    header{padding:12px}
-    .timer{font-size:18px}
-    .card{padding:16px}
+
+button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+@media(max-width:600px) {
+    header {
+        padding: 12px;
+    }
+
+    .timer {
+        font-size: 18px;
+    }
+
+    .card {
+        padding: 16px;
+    }
 }
 </style>
 </head>
 
-<body>
+<body
+    data-token="{{ token }}"
+    data-expires-at="{{ expires_at }}"
+>
 
 <header>
     <div>
@@ -104,8 +182,11 @@ button:disabled{opacity:.6;cursor:not-allowed}
 
 <main class="wrap">
 
+    <!-- Instructions -->
+
     <div class="card">
         <strong>Instructions</strong>
+
         <p class="muted">
             Your answers are saved automatically.
             You have {{ assignment.exam_duration_minutes }} minutes.
@@ -114,39 +195,58 @@ button:disabled{opacity:.6;cursor:not-allowed}
         </p>
     </div>
 
+    <!-- Questions -->
+
     <form id="examForm">
 
         {% for q in questions %}
+
         {% set q_index = loop.index0 %}
         {% set q_type = q.question_type|default('multiple_choice') %}
 
         <section class="card">
 
             <div class="muted">
+
                 QUESTION {{ loop.index }} OF {{ questions|length }}
+
                 {% if q_type == 'written' %}
-                <span class="question-type-badge badge-written">Written</span>
+
+                    <span class="question-type-badge badge-written">
+                        Written
+                    </span>
+
                 {% else %}
-                <span class="question-type-badge badge-mcq">MCQ</span>
+
+                    <span class="question-type-badge badge-mcq">
+                        MCQ
+                    </span>
+
                 {% endif %}
+
             </div>
 
             <h3>{{ q.question }}</h3>
 
             {% if q_type == 'multiple_choice' %}
-                {# ============================================
-                   MULTIPLE CHOICE - Radio Buttons
-                ============================================ #}
+
+                <!-- MCQ -->
+
                 {% if q.options %}
+
                     {% for option in q.options %}
+
                     <label class="option">
 
                         <input
                             type="radio"
                             name="q{{ q_index }}"
-                            value="{{ loop.index0 }}"
-                            {% if answers.get(q_index|string) == loop.index0 %}checked{% endif %}
-                            onchange="saveAnswer({{ q_index }}, {{ loop.index0 }}, 'multiple_choice')"
+                            value="{{ option.index }}"
+                            data-question-index="{{ q_index }}"
+                            data-option-index="{{ option.index }}"
+                            {% if answers.get(q_index|string)|string == option.index|string %}
+                                checked
+                            {% endif %}
                         >
 
                         <span>
@@ -155,32 +255,42 @@ button:disabled{opacity:.6;cursor:not-allowed}
                         </span>
 
                     </label>
+
                     {% endfor %}
+
                 {% else %}
-                    <p class="muted" style="padding: 12px; background: #f8f9fc; border-radius: 8px;">
+
+                    <p class="muted"
+                       style="padding:12px;background:#f8f9fc;border-radius:8px;">
                         No options available for this question.
                     </p>
+
                 {% endif %}
 
             {% else %}
-                {# ============================================
-                   WRITTEN - Textarea
-                ============================================ #}
+
+                <!-- Written Answer -->
+
                 <div class="written-answer-box">
+
                     <textarea
                         name="q{{ q_index }}"
                         id="written_{{ q_index }}"
+                        data-question-index="{{ q_index }}"
                         placeholder="Type your answer here..."
-                        oninput="saveWrittenAnswer({{ q_index }}, this.value)"
                     >{{ answers.get(q_index|string, '') }}</textarea>
+
                 </div>
 
             {% endif %}
 
         </section>
+
         {% endfor %}
 
     </form>
+
+    <!-- Submit Section -->
 
     <div class="card"
          style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -189,7 +299,10 @@ button:disabled{opacity:.6;cursor:not-allowed}
             Answers save automatically
         </span>
 
-        <button type="button" id="submitButton" onclick="submitExam()">
+        <button
+            type="button"
+            id="submitButton"
+        >
             Submit Examination
         </button>
 
@@ -198,8 +311,15 @@ button:disabled{opacity:.6;cursor:not-allowed}
 </main>
 
 <script>
-const endAt = new Date({{ expires_at|tojson }}).getTime();
-const token = {{ token|tojson }};
+
+/* =====================================================
+   EXAM CONFIGURATION
+===================================================== */
+
+const examData = document.body.dataset;
+
+const endAt = new Date(examData.expiresAt).getTime();
+const token = examData.token;
 
 const answerUrl = `/exam/${encodeURIComponent(token)}/answer`;
 const submitUrl = `/exam/${encodeURIComponent(token)}/submit`;
@@ -207,27 +327,31 @@ const submitUrl = `/exam/${encodeURIComponent(token)}/submit`;
 let submitting = false;
 let timerInterval = null;
 
-/*
- * Keep track of answer requests that have not finished yet.
- * The automatic submit waits for these requests before submitting.
- */
 const pendingSaves = new Set();
 
-/*
- * MCQ Answer Save
- */
-async function saveAnswer(questionIndex, selectedOption, questionType) {
+let writtenSaveTimers = {};
 
-    if (submitting) return;
+
+/* =====================================================
+   SAVE STATUS
+===================================================== */
+
+function updateSaveStatus(message) {
 
     const status = document.getElementById('saveStatus');
 
-    status.textContent = 'Saving...';
+    if (status) {
+        status.textContent = message;
+    }
 
-    const payload = {
-        question_index: questionIndex,
-        selected_option: selectedOption
-    };
+}
+
+
+/* =====================================================
+   TRACK SAVE REQUEST
+===================================================== */
+
+async function trackedSave(payload) {
 
     const request = (async () => {
 
@@ -243,96 +367,218 @@ async function saveAnswer(questionIndex, selectedOption, questionType) {
             throw new Error('Unable to save answer');
         }
 
+        return response;
+
     })();
 
     pendingSaves.add(request);
 
     try {
+
         await request;
-        status.textContent = 'Saved';
-    } catch (error) {
-        status.textContent = 'Could not save. Check your connection.';
+
+        return true;
+
     } finally {
+
         pendingSaves.delete(request);
+
     }
+
 }
 
-/*
- * Written Answer Save (with debounce)
- */
-let writtenSaveTimers = {};
+
+/* =====================================================
+   MCQ ANSWER SAVE
+===================================================== */
+
+async function saveAnswer(questionIndex, selectedOption) {
+
+    if (submitting) return;
+
+    updateSaveStatus('Saving...');
+
+    try {
+
+        await trackedSave({
+            question_index: questionIndex,
+            selected_option: selectedOption
+        });
+
+        updateSaveStatus('Saved');
+
+    } catch (error) {
+
+        console.error('MCQ save error:', error);
+
+        updateSaveStatus(
+            'Could not save. Check your connection.'
+        );
+
+    }
+
+}
+
+
+/* =====================================================
+   WRITTEN ANSWER SAVE
+   Debounce: 800ms
+===================================================== */
 
 function saveWrittenAnswer(questionIndex, value) {
 
     if (submitting) return;
 
-    const status = document.getElementById('saveStatus');
+    updateSaveStatus('Saving...');
 
-    status.textContent = 'Saving...';
-
-    // Debounce: 800ms စောင့်ပြီးမှ သိမ်းမယ်
     clearTimeout(writtenSaveTimers[questionIndex]);
 
     writtenSaveTimers[questionIndex] = setTimeout(async () => {
 
-        const payload = {
-            question_index: questionIndex,
-            selected_option: value
-        };
-
-        const request = (async () => {
-
-            const response = await fetch(answerUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
-
-            if (!response.ok) {
-                throw new Error('Unable to save answer');
-            }
-
-        })();
-
-        pendingSaves.add(request);
+        if (submitting) return;
 
         try {
-            await request;
-            status.textContent = 'Saved';
+
+            await trackedSave({
+                question_index: questionIndex,
+                selected_option: value
+            });
+
+            updateSaveStatus('Saved');
+
         } catch (error) {
-            status.textContent = 'Could not save. Check your connection.';
-        } finally {
-            pendingSaves.delete(request);
+
+            console.error('Written answer save error:', error);
+
+            updateSaveStatus(
+                'Could not save. Check your connection.'
+            );
+
         }
 
     }, 800);
+
 }
 
-/*
- * Wait for all pending saves to finish
- */
+
+/* =====================================================
+   EVENT LISTENERS
+===================================================== */
+
+// MCQ Radio Buttons
+
+document.querySelectorAll(
+    'input[type="radio"][data-question-index]'
+).forEach(radio => {
+
+    radio.addEventListener('change', function () {
+
+        const questionIndex = Number(
+            this.dataset.questionIndex
+        );
+
+        const selectedOption = Number(
+            this.dataset.optionIndex
+        );
+
+        saveAnswer(
+            questionIndex,
+            selectedOption
+        );
+
+    });
+
+});
+
+
+// Written Answer Textareas
+
+document.querySelectorAll(
+    '.written-answer-box textarea[data-question-index]'
+).forEach(textarea => {
+
+    textarea.addEventListener('input', function () {
+
+        const questionIndex = Number(
+            this.dataset.questionIndex
+        );
+
+        saveWrittenAnswer(
+            questionIndex,
+            this.value
+        );
+
+    });
+
+});
+
+
+/* =====================================================
+   WAIT FOR PENDING SAVES
+===================================================== */
+
 async function waitForPendingSaves() {
 
     while (pendingSaves.size > 0) {
-        await Promise.allSettled([...pendingSaves]);
+
+        await Promise.allSettled([
+            ...pendingSaves
+        ]);
+
     }
+
 }
 
-/*
- * Submit Exam
- */
+
+/* =====================================================
+   SAVE ANSWER BEFORE SUBMIT
+===================================================== */
+
+async function saveAnswerBeforeSubmit(
+    questionIndex,
+    selectedOption
+) {
+
+    const response = await fetch(answerUrl, {
+
+        method: 'POST',
+
+        headers: {
+            'Content-Type': 'application/json'
+        },
+
+        body: JSON.stringify({
+
+            question_index: questionIndex,
+            selected_option: selectedOption
+
+        })
+
+    });
+
+    if (!response.ok) {
+        throw new Error('Unable to save answer');
+    }
+
+}
+
+
+/* =====================================================
+   SUBMIT EXAM
+===================================================== */
+
 async function submitExam(automatic = false) {
 
     if (submitting) return;
 
     if (!automatic) {
+
         const confirmed = confirm(
             'Are you sure you want to submit your examination?'
         );
 
         if (!confirmed) return;
+
     }
 
     submitting = true;
@@ -341,81 +587,127 @@ async function submitExam(automatic = false) {
         clearInterval(timerInterval);
     }
 
-    // Clear all pending written save timers
-    Object.values(writtenSaveTimers).forEach(clearTimeout);
+    // Clear pending written-answer debounce timers
+
+    Object.values(writtenSaveTimers).forEach(timer => {
+        clearTimeout(timer);
+    });
+
     writtenSaveTimers = {};
 
     const submitButton = document.getElementById('submitButton');
-    const status = document.getElementById('saveStatus');
 
     if (submitButton) {
+
         submitButton.disabled = true;
         submitButton.textContent = 'Submitting...';
+
     }
 
-    status.textContent = automatic
-        ? 'Time is up. Submitting your examination...'
-        : 'Saving answers and submitting...';
+    updateSaveStatus(
+        automatic
+            ? 'Time is up. Submitting your examination...'
+            : 'Saving answers and submitting...'
+    );
+
 
     /*
-     * Save currently selected answers before final submission.
+     * Save currently selected MCQ answers
      */
 
-    // MCQ - Radio buttons
     const selectedRadios = [
-        ...document.querySelectorAll('input[type="radio"]:checked')
+        ...document.querySelectorAll(
+            'input[type="radio"]:checked'
+        )
     ];
 
     const mcqSaveRequests = selectedRadios.map(radio => {
-        const questionIndex = Number(radio.name.substring(1));
-        const selectedOption = Number(radio.value);
 
-        return saveAnswerBeforeSubmit(questionIndex, selectedOption);
+        const questionIndex = Number(
+            radio.dataset.questionIndex
+        );
+
+        const selectedOption = Number(
+            radio.dataset.optionIndex
+        );
+
+        return saveAnswerBeforeSubmit(
+            questionIndex,
+            selectedOption
+        );
+
     });
 
-    // Written - Textareas
+
+    /*
+     * Save written answers
+     */
+
     const writtenTextareas = [
-        ...document.querySelectorAll('.written-answer-box textarea')
+        ...document.querySelectorAll(
+            '.written-answer-box textarea'
+        )
     ];
 
     const writtenSaveRequests = writtenTextareas.map(textarea => {
-        const questionIndex = Number(textarea.name.substring(1));
+
+        const questionIndex = Number(
+            textarea.dataset.questionIndex
+        );
+
         const value = textarea.value.trim();
 
-        return saveAnswerBeforeSubmit(questionIndex, value);
+        return saveAnswerBeforeSubmit(
+            questionIndex,
+            value
+        );
+
     });
 
-    await Promise.allSettled([...mcqSaveRequests, ...writtenSaveRequests]);
-    await waitForPendingSaves();
 
     /*
-     * Submit using POST.
+     * Wait for all current answers to save
      */
+
+    await Promise.allSettled([
+        ...mcqSaveRequests,
+        ...writtenSaveRequests
+    ]);
+
+    await waitForPendingSaves();
+
+
+    /*
+     * Submit examination
+     */
+
     const form = document.createElement('form');
+
     form.method = 'POST';
     form.action = submitUrl;
 
     document.body.appendChild(form);
+
     form.submit();
+
 }
 
-async function saveAnswerBeforeSubmit(questionIndex, selectedOption) {
 
-    const response = await fetch(answerUrl, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            question_index: questionIndex,
-            selected_option: selectedOption
-        })
-    });
+/* =====================================================
+   SUBMIT BUTTON
+===================================================== */
 
-    if (!response.ok) {
-        throw new Error('Unable to save answer');
+document.getElementById('submitButton').addEventListener(
+    'click',
+    function () {
+        submitExam(false);
     }
-}
+);
+
+
+/* =====================================================
+   TIMER
+===================================================== */
 
 function tick() {
 
@@ -437,26 +729,38 @@ function tick() {
     document.getElementById('timer').textContent =
         `${minutes}:${seconds}`;
 
+
     if (remaining <= 0) {
+
         submitExam(true);
+
     }
+
 }
+
+
+/* =====================================================
+   INITIALIZE TIMER
+===================================================== */
 
 if (!Number.isFinite(endAt)) {
 
     document.getElementById('timer').textContent = '--:--';
 
-    document.getElementById('saveStatus').textContent =
-        'Invalid examination timer. Please contact the administrator.';
+    updateSaveStatus(
+        'Invalid examination timer. Please contact the administrator.'
+    );
 
     document.getElementById('submitButton').disabled = true;
 
 } else {
 
     tick();
+
     timerInterval = setInterval(tick, 1000);
 
 }
+
 </script>
 
 </body>
