@@ -135,7 +135,7 @@ hr {
 
         <p class="muted">
             You cannot start this EQ Test before your scheduled
-            First Interview time.
+            {{ attempt.interview_stage.replace('_', ' ').title() }} time.
         </p>
 
         <div class="info">

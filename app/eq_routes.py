@@ -1732,6 +1732,7 @@ def eq_view_result(attempt_id):
 # =========================================================
 
 
+
 @eq_bp.route("/public/<token>", methods=["GET", "POST"])
 def eq_public_entry(token):
 
@@ -1775,7 +1776,6 @@ def eq_public_entry(token):
         )
 
         if not can_start:
-
             return render_template(
                 "eq/public_entry.html",
                 attempt=attempt,
@@ -1797,7 +1797,7 @@ def eq_public_entry(token):
                 WHERE a.id = %s
                   AND ci.id = a.interview_id
                   AND ci.status = 'scheduled'
-                  AND ci.interview_stage = 'first_interview'
+                  AND ci.interview_stage = a.interview_stage
                   AND (
                         ci.interview_date + ci.interview_time
                     ) <= (
@@ -1816,7 +1816,8 @@ def eq_public_entry(token):
                 cur.execute("""
                     SELECT
                         a.status,
-                        ci.status AS interview_status
+                        ci.status AS interview_status,
+                        ci.interview_stage AS interview_stage
                     FROM eq_test_attempts a
                     INNER JOIN candidate_interviews ci
                         ON ci.id = a.interview_id
@@ -1825,15 +1826,28 @@ def eq_public_entry(token):
 
                 current_attempt = cur.fetchone()
 
-                if (
-                    not current_attempt
-                    or current_attempt["status"] != "in_progress"
-                    or current_attempt["interview_status"] != "scheduled"
-                ):
+                if not current_attempt:
                     return render_template(
                         "eq/public_finished.html",
-                        message="Unable to start EQ Test. Please contact the recruitment team."
+                        message="EQ Test attempt not found."
                     )
+
+                if current_attempt["status"] == "completed":
+                    return render_template(
+                        "eq/public_finished.html",
+                        message="You have already completed the EQ Test."
+                    )
+
+                if current_attempt["interview_status"] != "scheduled":
+                    return render_template(
+                        "eq/public_finished.html",
+                        message="This interview is no longer available."
+                    )
+
+                return render_template(
+                    "eq/public_finished.html",
+                    message="Unable to start EQ Test. Please contact the recruitment team."
+                )
 
             return redirect(
                 url_for(
